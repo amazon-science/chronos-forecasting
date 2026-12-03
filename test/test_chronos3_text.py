@@ -233,6 +233,22 @@ def test_translate_df_rejects_text(text, match):
         )
 
 
+class _TruncatingBedrock(_StubBedrock):
+    def converse(self, **request):
+        if "Sales fall" in request["messages"][0]["content"][0]["text"]:
+            return {"output": {"message": {"content": []}}, "stopReason": "max_tokens"}
+        return super().converse(**request)
+
+
+def test_translate_df_warns_about_failed_items():
+    translator = BedrockTranslator("us.anthropic.claude-opus-5-5", client=_TruncatingBedrock(), max_attempts=1)
+    df, _ = _df()
+    text = {"a": "Sales jump tomorrow.", "b": "Sales fall tomorrow."}
+    with pytest.warns(UserWarning, match=r"1 of 2 items failed to translate.*'b': no complete tool call"):
+        texts = translator.translate_df(df, text, prediction_length=4, target="sales")
+    assert list(texts.items) == ["a"] and list(texts.failures) == ["b"]
+
+
 def test_bedrock_translator_drops_a_rejected_cache_point():
     # both items' first requests carry the cache point and are rejected together
     client = _StubBedrock(reject_cache="cached", in_flight=2)
