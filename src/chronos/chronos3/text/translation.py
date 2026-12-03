@@ -6,6 +6,7 @@ returns a ``ForecastTexts``, which can be inspected, edited and saved before ``C
 Translating needs no forecasting model, GPU or text encoder."""
 
 import json
+import warnings
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -215,7 +216,8 @@ class Translator(ABC):
             string or several named fields (e.g. {"background": ..., "scenario": ...}), the same for every item
             (a string is the field "text"); empty fields are left out.
         strict
-            If True, raise when an item fails to translate instead of recording it in ``ForecastTexts.failures``.
+            If True, raise when an item fails to translate instead of recording it in ``ForecastTexts.failures``
+            (which emits a warning).
         """
         target = [target] if isinstance(target, str) else list(target)
         requests, columns, freq = _prompt.item_requests(
@@ -246,6 +248,13 @@ class Translator(ABC):
                             raise
                         failures[futures[future]] = str(e)
             items = {r.item_id: results[r.item_id] for r in requests if r.item_id in results}
+        if failures:
+            shown = "; ".join(f"{item_id!r}: {error}" for item_id, error in list(failures.items())[:3])
+            more = f" (and {len(failures) - 3} more)" if len(failures) > 3 else ""
+            warnings.warn(
+                f"{len(failures)} of {len(requests)} items failed to translate and get no text: {shown}{more}. "
+                "See ForecastTexts.failures, or pass strict=True to raise instead."
+            )
         return ForecastTexts(freq, prediction_length, self.text_version, items, failures)
 
     def _translate_item(self, request: _prompt._TranslationRequest, system: list[str]) -> ItemTranslation:
