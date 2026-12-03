@@ -10,18 +10,9 @@ from typing import cast
 import torch
 import torch.nn as nn
 from einops import rearrange, repeat
-from packaging import version
-from transformers import __version__ as transformers_version
+from transformers import initialization as init
 from transformers.modeling_utils import PreTrainedModel
 from transformers.utils import ModelOutput
-
-
-_TRANSFORMERS_V5 = version.parse(transformers_version) >= version.parse("5.0.0")
-
-if _TRANSFORMERS_V5:
-    from transformers import initialization as init  # type: ignore[no-redef]
-else:
-    from torch.nn import init  # type: ignore[no-redef]
 
 from chronos.chronos_bolt import InstanceNorm, Patch
 
@@ -129,14 +120,14 @@ class Chronos2Encoder(nn.Module):
         # outer product of group_mask and attention_mask (time_mask)
         # group_time_mask combines group and time masks to ensure that attention only uses
         # tokens from the same group which are also not masked in time
-        group_time_mask = torch.einsum("qb, bt -> qbt", group_mask, attention_mask)
+        # as (time, 1, query, key) and contiguous: with a strided key dim, SDPA falls back to its slow math kernel
+        # (on GPU, and on CPU with older torch, e.g. 2.7)
+        group_time_mask = torch.einsum("qb, bt -> tqb", group_mask, attention_mask).contiguous()[:, None]
 
         if torch.is_floating_point(group_time_mask):
             # this ensures that mixed precision training does not overflow
             floating_type = group_time_mask.dtype
 
-        # reshape mask to shape of attention scores
-        group_time_mask = rearrange(group_time_mask, "q b t -> t 1 q b")
         group_time_mask = (1.0 - group_time_mask) * torch.finfo(floating_type).min
 
         return group_time_mask
@@ -301,11 +292,10 @@ class Chronos2Model(PreTrainedModel):
             init.normal_(module.o.weight, mean=0.0, std=factor * ((n_heads * kv_proj_dim) ** -0.5))
         elif isinstance(module, Chronos2Model):
             init.normal_(module.shared.weight, mean=0.0, std=factor * 1.0)
-            if _TRANSFORMERS_V5:
-                quantiles = torch.tensor(
-                    module.chronos_config.quantiles, dtype=module.dtype, device=module.quantiles.device
-                )
-                init.copy_(module.quantiles, quantiles)
+            quantiles = torch.tensor(
+                module.chronos_config.quantiles, dtype=module.dtype, device=module.quantiles.device
+            )
+            init.copy_(module.quantiles, quantiles)
         elif isinstance(module, ResidualBlock):
             init.normal_(
                 module.hidden_layer.weight,

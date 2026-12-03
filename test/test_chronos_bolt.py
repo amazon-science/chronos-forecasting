@@ -23,7 +23,7 @@ def pipeline() -> ChronosBoltPipeline:
 
 
 def test_when_chronos_bolt_model_uses_bfloat16_then_unscaled_predictions_use_float32():
-    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", torch_dtype=torch.bfloat16)
+    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", dtype=torch.bfloat16)
 
     output = pipeline.model(context=torch.rand(1, 16))
 
@@ -37,7 +37,7 @@ def test_base_chronos_pipeline_loads_from_huggingface():
 @pytest.mark.parametrize("torch_dtype", [torch.float32, torch.bfloat16])
 @pytest.mark.parametrize("input_dtype", [torch.float32, torch.bfloat16, torch.int64])
 def test_pipeline_predict(torch_dtype: torch.dtype, input_dtype: torch.dtype):
-    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", torch_dtype=torch_dtype)
+    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", dtype=torch_dtype)
     context = 10 * torch.rand(size=(4, 16)) + 10
     context = context.to(dtype=input_dtype)
     expected_num_quantiles = len(pipeline.quantiles)
@@ -97,7 +97,7 @@ def test_pipeline_predict_quantiles(
     prediction_length: int,
     quantile_levels: list[float],
 ):
-    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", torch_dtype=torch_dtype)
+    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", dtype=torch_dtype)
     context = 10 * torch.rand(size=(4, 16)) + 10
     context = context.to(dtype=input_dtype)
 
@@ -136,7 +136,7 @@ def test_pipeline_predict_quantiles(
 @pytest.mark.parametrize("model_dtype", [torch.float32, torch.bfloat16])
 @pytest.mark.parametrize("input_dtype", [torch.float32, torch.bfloat16, torch.int64])
 def test_pipeline_embed(model_dtype: torch.dtype, input_dtype: torch.dtype):
-    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", torch_dtype=model_dtype)
+    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", dtype=model_dtype)
     d_model = pipeline.model.config.d_model
     context = 10 * torch.rand(size=(4, 16)) + 10
     context = context.to(dtype=input_dtype)

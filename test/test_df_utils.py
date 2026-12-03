@@ -138,6 +138,12 @@ def test_get_series_lengths_follows_row_order(to_ids):
     assert get_series_lengths(df) == [10, 15]
 
 
+@pytest.mark.parametrize("dtype", [object, "string[python]", "string[pyarrow]", "category"])
+def test_get_series_lengths_counts_ids_of_an_ungrouped_df(dtype):
+    df = pd.DataFrame({"item_id": pd.Series(["B", "A", "A", "B", "C", "B"], dtype=dtype)})
+    assert get_series_lengths(df) == [3, 2, 1]
+
+
 def test_infer_freq_and_make_future_df_handle_categorical_ids():
     df = normalize_df(_create_df_with_different_end_times())
     expected = make_future_df(df, prediction_length=3)

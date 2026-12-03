@@ -176,7 +176,7 @@ def test_tokenizer_random_data(use_eos_token: bool):
 @pytest.mark.parametrize("model_dtype", [torch.float32, torch.bfloat16])
 @pytest.mark.parametrize("input_dtype", [torch.float32, torch.bfloat16, torch.int64])
 def test_pipeline_predict(model_dtype: torch.dtype, input_dtype: torch.dtype):
-    pipeline = ChronosPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", torch_dtype=model_dtype)
+    pipeline = ChronosPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", dtype=model_dtype)
     context = 10 * torch.rand(size=(4, 16)) + 10
     context = context.to(dtype=input_dtype)
 
@@ -243,7 +243,7 @@ def test_pipeline_predict_quantiles(
     prediction_length: int,
     quantile_levels: list[int],
 ):
-    pipeline = ChronosPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", torch_dtype=model_dtype)
+    pipeline = ChronosPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", dtype=model_dtype)
     context = 10 * torch.rand(size=(4, 16)) + 10
     context = context.to(dtype=input_dtype)
 
@@ -285,7 +285,7 @@ def test_pipeline_predict_quantiles(
 @pytest.mark.parametrize("model_dtype", [torch.float32, torch.bfloat16])
 @pytest.mark.parametrize("input_dtype", [torch.float32, torch.bfloat16, torch.int64])
 def test_pipeline_embed(model_dtype: torch.dtype, input_dtype: torch.dtype):
-    pipeline = ChronosPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", torch_dtype=model_dtype)
+    pipeline = ChronosPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu", dtype=model_dtype)
     d_model = pipeline.model.model.config.d_model
     context = 10 * torch.rand(size=(4, 16)) + 10
     context = context.to(dtype=input_dtype)

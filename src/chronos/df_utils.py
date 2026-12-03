@@ -4,6 +4,7 @@
 # Authors: Abdul Fatir Ansari <ansarnd@amazon.com>
 
 
+import operator
 import warnings
 
 import numpy as np
@@ -20,6 +21,14 @@ __all__ = [
 ]
 
 
+def _infer_freq(index: pd.DatetimeIndex) -> str | None:
+    """``pd.infer_freq`` as a string; pandas >= 3.1 warns that it will return an offset."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=".*will return a BaseOffset object.*")
+        freq = pd.infer_freq(index)
+    return freq if freq is None or isinstance(freq, str) else freq.freqstr
+
+
 def get_series_lengths(df: pd.DataFrame, id_column: str = "item_id") -> list[int]:
     """
     Return the number of rows per id, in first-appearance order of the ids.
@@ -29,7 +38,21 @@ def get_series_lengths(df: pd.DataFrame, id_column: str = "item_id") -> list[int
     this for every id dtype: for a categorical id column it follows the category order and
     includes categories without rows.
     """
-    codes, _ = pd.factorize(df[id_column], use_na_sentinel=False)
+    ids = df[id_column]
+    if len(ids) > 0:
+        # fast path for a grouped df: run lengths need no hashing of every row (slow for string ids)
+        # numpy compares object-backed strings fastest; arrow strings and categoricals compare natively
+        object_backed = ids.dtype == object or getattr(ids.dtype, "storage", None) == "python"
+        values = ids.to_numpy() if object_backed else ids.array
+        try:
+            starts = np.flatnonzero(np.asarray(values[1:] != values[:-1], dtype=bool)) + 1
+        except (TypeError, ValueError):  # a missing id in an NA dtype
+            starts = None
+        if starts is not None:
+            heads = ids.iloc[np.r_[0, starts]]
+            if not heads.hasnans and heads.is_unique:  # each id is one run, none missing
+                return np.diff(np.r_[0, starts, len(ids)]).tolist()
+    codes, _ = pd.factorize(ids, use_na_sentinel=False)
     return np.bincount(codes).tolist()
 
 
@@ -57,7 +80,7 @@ def infer_freq_from_df(
     start_idx = 0
     for length in series_lengths:
         if length >= 3:
-            freq = pd.infer_freq(timestamp_index[start_idx : start_idx + length])
+            freq = _infer_freq(timestamp_index[start_idx : start_idx + length])
             if freq is None:
                 raise ValueError(f"Could not infer frequency for series {item_ids[start_idx]}")
             freqs.add(freq)
@@ -92,6 +115,9 @@ def make_future_df(
     by timestamp within each group, e.g. via ``normalize_df``). If ``freq`` is None, it is
     inferred via ``infer_freq_from_df``.
     """
+    prediction_length = operator.index(prediction_length)  # an int (a float raises TypeError, as in the loop below)
+    if prediction_length < 1:
+        raise ValueError(f"prediction_length must be at least 1, got {prediction_length}")
     if freq is None:
         freq = infer_freq_from_df(df, id_column=id_column, timestamp_column=timestamp_column)
 
@@ -102,11 +128,18 @@ def make_future_df(
     item_ids = df[id_column].to_numpy()[indptr[:-1]]  # first-appearance order
 
     offset = pd.tseries.frequencies.to_offset(freq)
-    with warnings.catch_warnings():
-        # Silence PerformanceWarning for non-vectorized offsets (e.g. BusinessDay)
-        # https://github.com/pandas-dev/pandas/blob/95624ca2e99b0/pandas/core/arrays/datetimes.py#L822
-        warnings.simplefilter("ignore", category=pd.errors.PerformanceWarning)
-        future_ts = np.stack([last_ts + step * offset for step in range(1, prediction_length + 1)], axis=1).ravel()
+    if last_ts.tz is None and isinstance(offset, (pd.offsets.Tick, pd.offsets.Day)):
+        # steps of a fixed length: the first one through pandas (it picks the unit), the others by integer arithmetic
+        first = last_ts + offset
+        _ = last_ts + prediction_length * offset  # a last step that is out of bounds raises here, as in the loop
+        step = first.asi8 - last_ts.as_unit(first.unit).asi8
+        future_ts = (first.asi8[:, None] + step[:, None] * np.arange(prediction_length)).view(first.dtype).ravel()
+    else:
+        with warnings.catch_warnings():
+            # Silence PerformanceWarning for non-vectorized offsets (e.g. BusinessDay)
+            # https://github.com/pandas-dev/pandas/blob/95624ca2e99b0/pandas/core/arrays/datetimes.py#L822
+            warnings.simplefilter("ignore", category=pd.errors.PerformanceWarning)
+            future_ts = np.stack([last_ts + step * offset for step in range(1, prediction_length + 1)], axis=1).ravel()
 
     return pd.DataFrame(
         {
@@ -298,7 +331,7 @@ def convert_df_input_to_list_of_dicts_input(
             if length < 3:
                 start += length
                 continue
-            freq = pd.infer_freq(timestamp_index[start : start + length])
+            freq = _infer_freq(timestamp_index[start : start + length])
             break
         assert freq is not None, "validate_inputs is False, but could not infer frequency from the dataframe"
 

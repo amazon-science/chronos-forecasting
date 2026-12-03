@@ -1,0 +1,178 @@
+{
+ "name": "emit_multivariate_translation",
+ "description": "Emit the cross-variate text and the per-column prose + anchored statements.",
+ "input_schema": {
+  "type": "object",
+  "properties": {
+   "per_variate": {
+    "type": "array",
+    "description": "One entry per column the text actually says something about. Omit a column entirely rather than emitting an empty entry -- an omitted column falls back to the trained empty-prefix sentinel.",
+    "items": {
+     "type": "object",
+     "properties": {
+      "variate": {
+       "type": "string",
+       "description": "The series' EXACT column name as given in the user prompt, never a <variate_N> placeholder. Machine-read for routing; never shown to the model."
+      },
+      "statements": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "sentence": {
+          "type": "string"
+         },
+         "type": {
+          "type": "string",
+          "enum": [
+           "spike",
+           "jump",
+           "level_shift",
+           "mean_trend",
+           "amplitude_trend",
+           "volatility_regime",
+           "volatility_burst",
+           "periodic_volatility",
+           "censor",
+           "seasonality",
+           "waypoint"
+          ]
+         },
+         "direction": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "source": {
+          "type": "string",
+          "enum": [
+           "text",
+           "world",
+           "both"
+          ]
+         },
+         "confidence": {
+          "type": "string",
+          "enum": [
+           "high",
+           "medium",
+           "low"
+          ]
+         },
+         "anchor": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "point",
+             "span",
+             "multi",
+             "periodic",
+             "none"
+            ]
+           },
+           "episodes": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "start_step": {
+               "type": "integer"
+              },
+              "end_step": {
+               "type": "integer"
+              },
+              "start_date": {
+               "type": [
+                "string",
+                "null"
+               ]
+              },
+              "end_date": {
+               "type": [
+                "string",
+                "null"
+               ]
+              }
+             },
+             "required": [
+              "start_step",
+              "end_step"
+             ],
+             "additionalProperties": false
+            }
+           },
+           "period_steps": {
+            "type": [
+             "integer",
+             "null"
+            ]
+           },
+           "phase_marks": {
+            "type": [
+             "array",
+             "null"
+            ],
+            "items": {
+             "type": "object",
+             "properties": {
+              "step": {
+               "type": "integer"
+              },
+              "level": {
+               "type": "string",
+               "enum": [
+                "peak",
+                "trough",
+                "boundary"
+               ]
+              }
+             },
+             "required": [
+              "step",
+              "level"
+             ],
+             "additionalProperties": false
+            }
+           }
+          },
+          "required": [
+           "kind",
+           "episodes"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "required": [
+         "sentence",
+         "type",
+         "direction",
+         "source",
+         "confidence",
+         "anchor"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [
+      "variate",
+      "statements"
+     ]
+    }
+   },
+   "unplaced_events": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "description": "Events in the text that could not be placed on any column."
+   }
+  },
+  "required": [
+   "per_variate"
+  ]
+ }
+}

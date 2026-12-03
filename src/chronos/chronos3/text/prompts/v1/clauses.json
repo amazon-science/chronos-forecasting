@@ -1,0 +1,199 @@
+{
+ "recurrence": {
+  "head": [
+   "a recurring upward level shift",
+   "a regularly repeating step up",
+   "a periodic rise in level",
+   "a recurring downward level shift",
+   "a regularly repeating step down",
+   "a periodic drop in level",
+   "a recurring upper limit",
+   "a regularly repeating cap",
+   "a periodic ceiling on the values",
+   "a recurring lower limit",
+   "a regularly repeating floor",
+   "a periodic floor under the values"
+  ],
+  "every": [
+   "for {d} steps every {p} steps",
+   "lasting {d} steps, once every {p} steps",
+   "{d} steps long, repeating every {p} steps"
+  ],
+  "monthly": [
+   "for {d} steps at the start of each month",
+   "lasting {d} steps from the start of every month",
+   "over the first {d} steps of each month"
+  ],
+  "pattern": [
+   "in {k} consecutive of every {n} cycles",
+   "on {k} cycles in a row out of every {n}",
+   "for {k} consecutive cycles in each {n}",
+   "in one of every {n} cycles",
+   "on one cycle out of every {n}",
+   "for one cycle in each {n}"
+  ],
+  "off": [
+   "with none in the other {r}",
+   "and not in the remaining {r}",
+   "skipping the other {r}"
+  ],
+  "first_run": [
+   "the first run of {k} from {m} steps into the forecast window",
+   "starting with a run of {k} from {m} steps into the forecast window",
+   "its first run of {k} beginning {m} steps into the forecast window"
+  ],
+  "run": [
+   "the next run of {k} from {m} steps into the forecast window",
+   "with the next run of {k} starting {m} steps into the forecast window",
+   "its next run of {k} beginning {m} steps into the forecast window"
+  ],
+  "first": [
+   "the first from {m} steps into the forecast window",
+   "starting from {m} steps into the forecast window",
+   "beginning with one {m} steps into the forecast window"
+  ],
+  "next": [
+   "the next from {m} steps into the forecast window",
+   "next starting {m} steps into the forecast window",
+   "with the next one {m} steps into the forecast window"
+  ],
+  "last": [
+   "the last one from {m} steps before the forecast window",
+   "most recently starting {m} steps before the forecast window",
+   "with the latest one {m} steps before the forecast window"
+  ],
+  "monthly_at": [
+   "starting at {m} steps into the forecast window",
+   "from {m} steps into the forecast window",
+   "beginning at {m} steps into the forecast window"
+  ],
+  "stop_fwd": [
+   "with none from {m} steps into the forecast window on",
+   "ending for good {m} steps into the forecast window",
+   "no longer occurring from {m} steps into the forecast window"
+  ],
+  "stop_back": [
+   "which stopped {m} steps before the forecast window",
+   "with none since {m} steps before the forecast window",
+   "no longer occurring since {m} steps before the forecast window"
+  ],
+  "change": [
+   "then {s} from {m} steps into the forecast window on",
+   "and from {m} steps into the forecast window {s} instead",
+   "but from {m} steps into the forecast window on {s}"
+  ]
+ },
+ "spike": {
+  "every": [
+   "recurring every {m} steps",
+   "repeating every {m} steps",
+   "with a spike every {m} steps",
+   "at a period of {m} steps",
+   "repeating at a spacing of {m} steps",
+   "with peaks every {m} steps apart",
+   "cycling on a {m}-step interval"
+  ],
+  "first": [
+   "the first run of {k} from {m} steps into the forecast window",
+   "starting with a run of {k} from {m} steps into the forecast window",
+   "its first run of {k} beginning {m} steps into the forecast window",
+   "the first {k}-cycle run due {m} steps past the cutoff",
+   "commencing with a run of {k} {m} steps into the horizon",
+   "the first from {m} steps into the forecast window",
+   "starting from {m} steps into the forecast window",
+   "beginning with one {m} steps into the forecast window",
+   "the first due {m} steps past the cutoff",
+   "commencing {m} steps into the horizon"
+  ],
+  "cycle": [
+   "the next run of {k} from {m} steps into the forecast window",
+   "with the next run of {k} starting {m} steps into the forecast window",
+   "its next run of {k} beginning {m} steps into the forecast window",
+   "the next {k}-cycle run due {m} steps past the cutoff",
+   "the coming run of {k} from {m} steps into the horizon",
+   "the next of those {m} steps into the forecast window",
+   "the next such one {m} steps into the forecast window",
+   "with the next of them {m} steps into the forecast window",
+   "the next of these due {m} steps past the cutoff",
+   "the coming one of them {m} steps into the horizon"
+  ],
+  "fwd": [
+   "with a spike {m} steps into the forecast window",
+   "with a spike {m} steps inside the forecast window",
+   "spiking {m} steps into the forecast window",
+   "with a peak {m} steps into the forecast window",
+   "with a peak {m} steps past the cutoff",
+   "showing a spike {m} steps after the forecast start",
+   "peaking {m} steps into the horizon"
+  ],
+  "back": [
+   "the last run of {k} from {m} steps before the forecast window",
+   "its latest run of {k} starting {m} steps before the forecast window",
+   "most recently a run of {k} from {m} steps before the forecast window",
+   "the latest {k}-spike run from {m} steps before the cutoff",
+   "a run of {k} last starting {m} steps back in the context",
+   "the last of those {m} steps before the forecast window",
+   "the latest such one {m} steps before the forecast window",
+   "with the most recent of them {m} steps before the forecast window",
+   "the last of these {m} steps before the cutoff",
+   "the latest of them {m} steps back in the context",
+   "with a spike {m} steps before the forecast window",
+   "with a spike {m} steps prior to the cutoff",
+   "spiking {m} steps before the forecast window",
+   "with a peak {m} steps prior to the forecast window",
+   "with a peak {m} steps before the cutoff",
+   "showing a spike {m} steps before the forecast start",
+   "peaking {m} steps back in the context"
+  ],
+  "stop": [
+   "with none from {m} steps into the forecast window on",
+   "ending for good {m} steps into the forecast window",
+   "no longer occurring from {m} steps into the forecast window",
+   "discontinued from {m} steps past the cutoff",
+   "dropped for good {m} steps into the horizon"
+  ]
+ },
+ "episode_reference": {
+  "shift": [
+   "about {q} times the size of the shift between {a} and {b} steps before the cutoff",
+   "with about {q} times the size of the shift from {a} to {b} steps back",
+   "about {q} times as large as the shift between {a} and {b} steps before the cutoff",
+   "roughly {q} times the earlier shift from {a} to {b} steps before the cutoff",
+   "sized near {q} times the shift that ran {a} to {b} steps back",
+   "about the size of the shift between {a} and {b} steps before the cutoff",
+   "as large as the shift from {a} to {b} steps back",
+   "matching the shift between {a} and {b} steps before the cutoff in size",
+   "the same size as the earlier shift from {a} to {b} steps before the cutoff",
+   "about as big as the shift that ran {a} to {b} steps back"
+  ],
+  "jump": [
+   "about {q} times the size of the jump {a} steps before the cutoff",
+   "with about {q} times the size of the jump {a} steps back",
+   "about {q} times as large as the jump {a} steps before the cutoff",
+   "roughly {q} times the earlier jump {a} steps before the cutoff",
+   "sized near {q} times the jump {a} steps back",
+   "about the size of the jump {a} steps before the cutoff",
+   "as large as the jump {a} steps back",
+   "matching the jump {a} steps before the cutoff in size",
+   "the same size as the earlier jump {a} steps before the cutoff",
+   "about as big as the jump {a} steps back"
+  ]
+ },
+ "temporary_censor": [
+  "starting {m} steps into the forecast window",
+  "beginning {m} steps after the forecast start",
+  "taking effect {m} steps into the horizon",
+  "kicking in {m} steps past the cutoff",
+  "in force from {m} steps into the outlook",
+  "starting {m} steps before the forecast window",
+  "beginning {m} steps before the forecast window",
+  "taking effect {m} steps before the forecast window",
+  "kicking in {m} steps before the cutoff",
+  "in force from {m} steps before the forecast start",
+  "lifting {m} steps into the forecast window",
+  "released {m} steps after the forecast start",
+  "ending {m} steps into the horizon",
+  "expiring {m} steps past the cutoff",
+  "removed {m} steps into the outlook"
+ ]
+}
