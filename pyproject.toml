@@ -14,12 +14,13 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = [
-  "torch>=2.2,<3",
-  "transformers>=4.41,<6",
-  "accelerate>=1.1.0,<2",
-  "numpy>=1.21,<3",
+  "torch>=2.7,<3",
+  "transformers>=5.0,<6",
+  "accelerate>=1.3.0,<2",
+  "numpy>=2.0,<3",
   "einops>=0.7.0,<1",
-  "pandas>=2.0,<4",
+  "pandas>=2.2.2,<4",
+  "packaging>=20.0",
 ]
 classifiers = [
   "Programming Language :: Python :: 3",
@@ -39,18 +40,14 @@ packages = ["src/chronos"]
 path = "src/chronos/__about__.py"
 
 [project.optional-dependencies]
+text = ["boto3>=1.37.24,<2"]  # BedrockTranslator: Converse with cachePoint
 extras = [
-  "boto3>=1.10,<2",
+  "chronos-forecasting[text]",
   "peft>=0.18.1,<1",
   "fev>=0.8.0,<1",
-  "pandas[pyarrow]>=2.0,<4",
+  "pandas[pyarrow]>=2.2.2,<4",
 ]
-test = [
-  "pytest~=8.0",
-  "boto3>=1.10,<2",
-  "peft>=0.18.1,<1",
-  "fev>=0.8.0,<1",
-]
+test = ["pytest~=8.0", "chronos-forecasting[extras]"]
 typecheck = ["mypy~=1.9"]
 dev = [
   "gluonts[pro]~=0.16",

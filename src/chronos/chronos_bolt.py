@@ -13,8 +13,8 @@ from typing import List, Optional, Tuple, Union
 
 import torch
 import torch.nn as nn
-from packaging import version
-from transformers import AutoConfig, __version__ as transformers_version
+from transformers import AutoConfig
+from transformers import initialization as init
 from transformers.models.t5.modeling_t5 import (
     ACT2FN,
     T5Config,
@@ -28,29 +28,6 @@ from .base import BaseChronosPipeline, ForecastType
 
 
 logger = logging.getLogger(__file__)
-
-_TRANSFORMERS_V5 = version.parse(transformers_version) >= version.parse("5.0.0")
-
-# In transformers v5, use guarded init functions that check _is_hf_initialized
-# to avoid re-initializing weights loaded from checkpoint
-if _TRANSFORMERS_V5:
-    from transformers import initialization as init  # type: ignore[no-redef]
-else:
-    from torch.nn import init  # type: ignore[no-redef]
-
-
-def _create_t5_stack(config: T5Config, embed_tokens: nn.Embedding) -> T5Stack:
-    """
-    Create a T5Stack with the given config and embed_tokens.
-
-    This helper function provides backward compatibility between transformers v4 and v5.
-    In v4, T5Stack.__init__ accepts (config, embed_tokens).
-    In v5, T5Stack.__init__ only accepts (config), and embed_tokens must be set separately.
-    """
-    if _TRANSFORMERS_V5:
-        return T5Stack(config)
-    else:
-        return T5Stack(config, embed_tokens)  # type: ignore[call-arg]
 
 
 @dataclass
@@ -178,12 +155,10 @@ class ChronosBoltModelForForecasting(T5PreTrainedModel):
         r"output_patch_embedding\.",
     ]
     _keys_to_ignore_on_load_unexpected = [r"lm_head.weight"]  # type: ignore
-    # In transformers v5, _tied_weights_keys changed from list to dict {target: source}
-    _tied_weights_keys = (
-        {"encoder.embed_tokens.weight": "shared.weight", "decoder.embed_tokens.weight": "shared.weight"}  # type: ignore[assignment]
-        if _TRANSFORMERS_V5
-        else ["encoder.embed_tokens.weight", "decoder.embed_tokens.weight"]
-    )
+    _tied_weights_keys = {  # type: ignore[assignment]
+        "encoder.embed_tokens.weight": "shared.weight",
+        "decoder.embed_tokens.weight": "shared.weight",
+    }
 
     def __init__(self, config: T5Config):
         assert hasattr(config, "chronos_config"), "Not a Chronos config file"
@@ -221,7 +196,7 @@ class ChronosBoltModelForForecasting(T5PreTrainedModel):
         encoder_config = copy.deepcopy(config)
         encoder_config.is_decoder = False
         encoder_config.use_cache = False
-        self.encoder = _create_t5_stack(encoder_config, self.shared)
+        self.encoder = T5Stack(encoder_config)
 
         self._init_decoder(config)
 
@@ -251,12 +226,11 @@ class ChronosBoltModelForForecasting(T5PreTrainedModel):
         factor = self.config.initializer_factor
         if isinstance(module, (self.__class__)):
             init.normal_(module.shared.weight, mean=0.0, std=factor * 1.0)
-            # Reinitialize quantiles buffer for transformers v5 meta device compatibility
-            if _TRANSFORMERS_V5:
-                quantiles = torch.tensor(
-                    module.chronos_config.quantiles, dtype=module.dtype, device=module.quantiles.device
-                )
-                init.copy_(module.quantiles, quantiles)
+            # non-persistent buffers are not in the checkpoint
+            quantiles = torch.tensor(
+                module.chronos_config.quantiles, dtype=module.dtype, device=module.quantiles.device
+            )
+            init.copy_(module.quantiles, quantiles)
         elif isinstance(module, ResidualBlock):
             init.normal_(
                 module.hidden_layer.weight,
@@ -400,7 +374,7 @@ class ChronosBoltModelForForecasting(T5PreTrainedModel):
         decoder_config = copy.deepcopy(config)
         decoder_config.is_decoder = True
         decoder_config.num_layers = config.num_decoder_layers
-        self.decoder = _create_t5_stack(decoder_config, self.shared)
+        self.decoder = T5Stack(decoder_config)
 
     def decode(
         self,
