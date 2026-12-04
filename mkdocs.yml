@@ -1,0 +1,59 @@
+site_name: Chronos
+site_description: Pretrained foundation models for time series forecasting
+site_url: https://amazon-science.github.io/chronos-forecasting/
+repo_url: https://github.com/amazon-science/chronos-forecasting
+repo_name: amazon-science/chronos-forecasting
+
+theme:
+  name: material
+  palette:
+    primary: indigo
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - content.code.copy
+
+extra:
+  version:
+    provider: mike
+
+plugins:
+  - search
+  - mkdocs-jupyter:
+      execute: false
+      include_source: true
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_root_heading: true
+            show_root_full_path: false
+            show_signature_annotations: true
+            separate_signature: true
+            show_source: false
+            members_order: source
+            show_category_heading: true
+            group_by_category: true
+
+exclude_docs: |
+  README.md
+
+nav:
+  - Home: index.md
+  - Chronos-3:
+    - Quickstart: chronos-3/quickstart.ipynb
+    - Forecasting with text: chronos-3/forecasting-with-text.ipynb
+    - API reference: chronos-3/api.md
+  - Chronos-2:
+    - Quickstart: chronos-2/quickstart.ipynb
+    - Deploy to AWS: chronos-2/deploy-to-aws.ipynb
+    - API reference: chronos-2/api.md
+
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - attr_list
+  - md_in_html

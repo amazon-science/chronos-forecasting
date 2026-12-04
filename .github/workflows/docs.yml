@@ -1,0 +1,27 @@
+name: Deploy MkDocs
+
+on:
+  push:
+    tags: [ 'v*' ]  # triggers on version tags like v0.6.0
+  workflow_dispatch:
+
+permissions:
+  contents: write  # mike pushes the built site to the gh-pages branch
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+    - run: pip install -e . -r docs/requirements.txt
+    - run: |
+        git config user.name github-actions
+        git config user.email github-actions@github.com
+    - run: |
+        VERSION=${GITHUB_REF#refs/tags/v}
+        mike deploy --push --update-aliases $VERSION latest
