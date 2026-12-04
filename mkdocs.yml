@@ -39,6 +39,10 @@ plugins:
 
 exclude_docs: |
   README.md
+  hooks.py
+
+hooks:
+  - docs/hooks.py
 
 nav:
   - Home: index.md
