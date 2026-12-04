@@ -8,6 +8,8 @@ authors = [
   { name = "Oleksandr Shchur", email = "shchuro@amazon.com" },
   { name = "Jaris Küken", email = "kuekenj@amazon.com" },
   { name = "Andreas Auer", email = "auerand@amazon.com" },
+  { name = "Moritz Haas", email = "morihaas@amazon.com" },
+  { name = "Kevin Zhang", email = "zkc@amazon.com" },
 ]
 description = "Chronos: Pretrained models for time series forecasting"
 readme = "README.md"
