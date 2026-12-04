@@ -131,7 +131,7 @@ forecast_texts = translator.translate_df(context_df, text, prediction_length=576
 pred_df = pipeline.predict_df(context_df, text=forecast_texts, prediction_length=576)
 ```
 
-See the [text notebook](notebooks/chronos-3-text.ipynb) for how it works. The example series is derived from the [Microsoft Azure Public Dataset V2](https://github.com/Azure/AzurePublicDataset/blob/master/AzurePublicDatasetV2.md) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), with a simulated failover and recovery.
+See the [text notebook](notebooks/chronos-3-text.ipynb) for how it works.
 
 ## 📝 Citation
 
