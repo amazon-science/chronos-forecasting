@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+         <loc>https://amazon-science.github.io/chronos-forecasting/3.0/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://amazon-science.github.io/chronos-forecasting/3.0/chronos-2/api-pipeline/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://amazon-science.github.io/chronos-forecasting/3.0/chronos-2/deploy-to-aws/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://amazon-science.github.io/chronos-forecasting/3.0/chronos-2/quickstart/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://amazon-science.github.io/chronos-forecasting/3.0/chronos-3/api-pipeline/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://amazon-science.github.io/chronos-forecasting/3.0/chronos-3/api-text/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://amazon-science.github.io/chronos-forecasting/3.0/chronos-3/forecasting-with-text/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+    <url>
+         <loc>https://amazon-science.github.io/chronos-forecasting/3.0/chronos-3/quickstart/</loc>
+         <lastmod>2026-12-04</lastmod>
+    </url>
+</urlset>
