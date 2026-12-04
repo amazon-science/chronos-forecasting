@@ -1,7 +1,8 @@
-# Chronos-2 API reference
+# Chronos2Pipeline
 
 ::: chronos.Chronos2Pipeline
     options:
+        show_root_heading: false
         members:
         - "from_pretrained"
         - "predict_df"
@@ -11,6 +12,3 @@
         - "embed"
         - "fit"
         - "save_pretrained"
-        - "model_context_length"
-        - "model_prediction_length"
-        - "quantiles"

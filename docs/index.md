@@ -26,7 +26,7 @@ pred_df = pipeline.predict_df(context_df, prediction_length=24)
 
 - **Chronos-3**: [Quickstart](chronos-3/quickstart.ipynb) ·
   [Forecasting with text](chronos-3/forecasting-with-text.ipynb) ·
-  [API reference](chronos-3/api.md)
+  API reference ([Chronos3Pipeline](chronos-3/api-pipeline.md), [Text translation](chronos-3/api-text.md))
 - **Chronos-2**: [Quickstart](chronos-2/quickstart.ipynb) ·
   [Deploy to AWS](chronos-2/deploy-to-aws.ipynb) ·
-  [API reference](chronos-2/api.md)
+  API reference ([Chronos2Pipeline](chronos-2/api-pipeline.md))

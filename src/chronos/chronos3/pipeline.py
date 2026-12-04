@@ -42,8 +42,22 @@ Inputs = (
 
 
 class Chronos3Pipeline(BaseChronosPipeline):
-    """Forecasting with ``Chronos3Model``. The inputs are those of ``Chronos2Pipeline``; fine-tuning is not
-    supported."""
+    """
+    Zero-shot probabilistic forecasting with Chronos-3.
+
+    Chronos-3 forecasts univariate and multivariate time series, with or without past-only and known future
+    covariates. Text checkpoints can additionally condition the forecast on a natural-language description of
+    what will happen (see ``predict_df`` and ``Translator``). Fine-tuning is not supported.
+
+    Examples
+    --------
+    ```python
+    from chronos import Chronos3Pipeline
+
+    pipeline = Chronos3Pipeline.from_pretrained("amazon/chronos-3", device_map="cuda")
+    pred_df = pipeline.predict_df(df, prediction_length=24)
+    ```
+    """
 
     forecast_type: ForecastType = ForecastType.QUANTILES
     #: ``trend_differencing``: a target trends if its context's least-squares line explains at least this share of
@@ -66,16 +80,24 @@ class Chronos3Pipeline(BaseChronosPipeline):
         self.text_encoder = None if tc is None else Chronos3TextEncoder(tc, device=model.device)
 
     def compile(self, **torch_compile_kwargs) -> "Chronos3Pipeline":
-        """Compile the encoder in place with ``torch.compile`` (``dynamic=True`` by default) and return ``self``.
+        """
+        Compile the model in place with ``torch.compile`` for faster inference, and return ``self``.
 
-        A few compiled versions serve any number of series, context length and horizon: one for most inputs, one
-        more each for a horizon of one output patch, a context of one patch and ``embed``; each pays its compile on
-        first use. Batches whose series are each their own group and grouped batches compile separately. Batches of
-        one series run eager. Call after moving the model to its device. Forecasts differ from eager by rounding.
+        Call after moving the model to its device. The first forecasts of each new input shape are slower while they
+        compile; forecasts differ from eager mode only by floating-point rounding. Batches with a single series run
+        eagerly. Compiled forecasting is not thread-safe; to forecast from several threads, use an uncompiled pipeline.
 
-        Compiled versions of all models in a process share one dynamo cache, so this raises the process-wide
-        ``torch._dynamo.config.recompile_limit`` to at least 64. Compiled forecasts are not thread-safe;
-        forecast eager from several threads.
+        This raises the process-wide ``torch._dynamo.config.recompile_limit`` to at least 64.
+
+        Parameters
+        ----------
+        **torch_compile_kwargs
+            Passed to ``torch.compile``. Defaults to ``dynamic=True``.
+
+        Returns
+        -------
+        Chronos3Pipeline
+            ``self``, compiled.
         """
         torch._dynamo.config.recompile_limit = max(torch._dynamo.config.recompile_limit, 64)
         self.model.encoder.compile(**{"dynamic": True, **torch_compile_kwargs})
@@ -84,22 +106,27 @@ class Chronos3Pipeline(BaseChronosPipeline):
 
     @property
     def model_context_length(self) -> int:
+        """Maximum number of past steps the model reads."""
         return self.model.chronos_config.context_length
 
     @property
     def model_output_patch_size(self) -> int:
+        """Number of forecast steps per output patch."""
         return self.model.chronos_config.output_patch_size
 
     @property
     def model_prediction_length(self) -> int:
+        """Number of steps the model forecasts in one forward pass."""
         return self.max_output_patches * self.model_output_patch_size
 
     @property
     def quantiles(self) -> list[float]:
+        """Quantile levels the model was trained to forecast."""
         return self.model.chronos_config.quantiles
 
     @property
     def max_output_patches(self) -> int:
+        """Maximum number of output patches per forward pass."""
         return self.model.chronos_config.max_output_patches
 
     def fit(self, *args, **kwargs):
@@ -126,64 +153,80 @@ class Chronos3Pipeline(BaseChronosPipeline):
         **kwargs,
     ) -> list[torch.Tensor]:
         """
-        Generate forecasts for the given time series.
+        Forecast time series given as tensors or arrays.
+
+        For pandas data and text conditioning, use ``predict_df``.
 
         Parameters
         ----------
         inputs
-            The time series to forecast, in any of the formats of ``Chronos2Pipeline.predict``: a 3-d tensor or array
-            (batch, n_variates, history_length), a list of 1-d or 2-d tensors or arrays, or a list of dicts with
-            ``target``, ``past_covariates`` and ``future_covariates``.
+            The time series to forecast, in one of these formats:
+
+            - A 3-d ``torch.Tensor`` or ``np.ndarray`` of shape (batch, n_variates, history_length). The variates of
+              each series are forecast jointly (multivariate forecasting).
+            - A list of 1-d tensors/arrays of shape (history_length,) (univariate) or 2-d tensors/arrays of shape
+              (n_variates, history_length) (multivariate). Lengths may differ across elements; shorter ones are
+              left-padded.
+            - A list of dicts with the keys
+
+                - ``"target"`` (required): a 1-d or 2-d tensor/array, as above.
+                - ``"past_covariates"`` (optional): dict mapping covariate name to a 1-d tensor/array with the same
+                  length as ``target``. Includes the past values of known future covariates.
+                - ``"future_covariates"`` (optional): dict mapping covariate name to a 1-d tensor/array of length
+                  ``prediction_length``. Its keys must be a subset of the keys of ``past_covariates``.
+
+              Categorical covariates are supported as ``np.ndarray`` of strings. All dicts must share the same schema
+              (``target`` shape and covariate names).
+
+            Missing values are allowed as NaN.
         prediction_length
-            The number of time steps to predict, by default the model's prediction length. Longer horizons are
-            forecast autoregressively, which may degrade quality.
+            Number of steps to forecast. Defaults to ``model_prediction_length``; longer horizons are forecast
+            autoregressively, which may reduce accuracy.
         batch_size
-            The number of series per forward pass, targets and covariates included, by default 128
+            Number of series per forward pass, counting each target and covariate as one series. Defaults to 128.
         context_length
-            The maximum context length, by default (and at most) the model's context length
+            Number of most recent steps of each series that the model reads. Defaults to (and is capped at)
+            ``model_context_length``.
         aggregation
-            "sum", "max" or "min": forecast the quantiles of this aggregate of each target over the steps
-            ``aggregation_indices`` instead of each step. ``prediction_length`` must be at most
-            ``model_prediction_length``. Not supported with text.
+            One of "sum", "max" or "min". If set, forecast the quantiles of this aggregate of each target over the steps
+            in ``aggregation_indices``, instead of a forecast per step. ``prediction_length`` must then be at most
+            ``model_prediction_length``. Not supported with text. Defaults to None.
         aggregation_indices
-            The 0-based steps of the forecast horizon to aggregate, by default ``range(prediction_length)``. Requires
-            ``aggregation``.
+            0-based steps of the forecast horizon to aggregate over. Defaults to all steps. Requires ``aggregation``.
         cross_learning
-            If True (default), all the tasks in a batch are forecast jointly and share information, so a task's
-            forecast depends on the other tasks in its batch (and on ``batch_size``). False forecasts each task (its
-            targets and covariates together) on its own, which sacrifices some accuracy but makes inference faster:
-            the inputs are batched by context length, and batches of univariate tasks skip the model's attention
-            across series. Not used with text
+            If True (default), all series in a batch are forecast jointly and share information, so a forecast depends on
+            the other series in its batch (and on ``batch_size``). If False, each series (with its covariates) is forecast
+            on its own: faster, but somewhat less accurate. Ignored for items with text.
         limit_prediction_length
-            If True, raise when ``prediction_length`` is greater than the model's prediction length, by default False
+            If True, raise an error when ``prediction_length`` exceeds ``model_prediction_length``. Defaults to False.
         symmetric_averaging
-            Average each forecast with the mirrored forecast of the negated series, except where the context minimum
-            is exactly 0. Doubles the compute of a batch, unless every target in it has a context minimum of exactly
-            0. Not used with text or ``aggregation``. By default True
+            If True (default), average each forecast with the negated forecast of the negated series, which improves
+            accuracy at up to twice the compute. Skipped for series whose context minimum is exactly 0, for items with
+            text, and with ``aggregation``.
         trend_differencing
-            If True, targets with a clear trend (a near-linear context, see ``trend_min_r2``, or a running total) are
-            also forecast from their first differences, and the two forecasts are averaged. Costs extra forward
-            passes for the series with a trend. Not used with text or ``aggregation``. By default False;
-            ``predict_df`` turns it on for daily or coarser data.
+            If True, series with a clear trend (a near-linear context or a running total) are also forecast from their
+            first differences, and the two forecasts are averaged. Costs extra compute for the trending series. Skipped
+            for items with text and with ``aggregation``. Defaults to False (``predict_df`` enables it for daily or
+            coarser data).
         context_upsampling
-            Forecast a series whose history is at most ``upsampling_max_history`` steps from its context upsampled
-            ``upsampling_factor`` times (every step repeated, so the model reads finer patches), and average the
-            forecast back over every ``upsampling_factor`` steps. Needs ``upsampling_factor`` x ``prediction_length``
-            to fit one forward pass; with ``cross_learning``, the longest history of the batch decides. More accurate
-            on short histories, at up to ``upsampling_factor`` times their compute. Not used with text or
-            ``aggregation``. By default True
+            If True (default), series with at most ``upsampling_max_history`` (1024) steps of history are forecast from
+            their context upsampled ``upsampling_factor`` (4) times, and the forecast is averaged back to the original
+            resolution. More accurate for short histories, at up to 4x their compute. Skipped for items with text and
+            with ``aggregation``.
         clip_nonnegative
-            Clip forecasts at 0 where the context is non-negative, by default True
+            If True (default), clip forecasts at 0 for series whose context is non-negative.
         snap_integers
-            Round forecasts where the context is integer-valued, by default True. Rounds the model's quantiles:
-            levels that ``predict_quantiles`` interpolates between them may not be integers
+            If True (default), round forecasts for series whose context is integer-valued. Quantile levels that
+            ``predict_quantiles`` interpolates may still be non-integer.
         nan_context_fallback
-            "zero" (default): forecast 0 for series whose context is entirely missing; None: the model's output
+            What to forecast for series whose context is entirely missing: "zero" (default) forecasts 0, None returns
+            the model's raw output.
 
         Returns
         -------
-        A list of tensors, one per target (univariate or multivariate) in ``inputs``, of shape
-        (n_variates, n_quantiles, prediction_length), or (n_variates, n_quantiles, 1) with ``aggregation``.
+        predictions : list[torch.Tensor]
+            One tensor per element of ``inputs``, of shape (n_variates, len(quantiles), prediction_length), with the
+            quantile levels of ``quantiles``. With ``aggregation``, the last dimension has size 1.
         """
         model_prediction_length = self.model_prediction_length
         if prediction_length is None:
@@ -608,20 +651,54 @@ class Chronos3Pipeline(BaseChronosPipeline):
         **predict_kwargs,
     ) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
         """
-        Refer to ``Chronos3Pipeline.predict`` for shared parameters.
+        Forecast the given quantile levels of time series given as tensors or arrays.
 
-        Additional parameters
-        ---------------------
+        Parameters
+        ----------
+        inputs
+            The time series to forecast, in one of these formats:
+
+            - A 3-d ``torch.Tensor`` or ``np.ndarray`` of shape (batch, n_variates, history_length). The variates of
+              each series are forecast jointly (multivariate forecasting).
+            - A list of 1-d tensors/arrays of shape (history_length,) (univariate) or 2-d tensors/arrays of shape
+              (n_variates, history_length) (multivariate). Lengths may differ across elements; shorter ones are
+              left-padded.
+            - A list of dicts with the keys
+
+                - ``"target"`` (required): a 1-d or 2-d tensor/array, as above.
+                - ``"past_covariates"`` (optional): dict mapping covariate name to a 1-d tensor/array with the same
+                  length as ``target``. Includes the past values of known future covariates.
+                - ``"future_covariates"`` (optional): dict mapping covariate name to a 1-d tensor/array of length
+                  ``prediction_length``. Its keys must be a subset of the keys of ``past_covariates``.
+
+              Categorical covariates are supported as ``np.ndarray`` of strings. All dicts must share the same schema
+              (``target`` shape and covariate names).
+
+            Missing values are allowed as NaN.
+        prediction_length
+            Number of steps to forecast. Defaults to ``model_prediction_length``; longer horizons are forecast
+            autoregressively, which may reduce accuracy.
         quantile_levels
-            Quantile levels to compute, by default [0.1, 0.2, ..., 0.9]
+            Quantile levels to forecast. Levels that the model was not trained on are interpolated; levels outside the
+            trained range are clipped to it. Defaults to [0.1, 0.2, ..., 0.9].
+        aggregation
+            One of "sum", "max" or "min". If set, forecast the quantiles of this aggregate of each target over the steps
+            in ``aggregation_indices``, instead of a forecast per step. ``prediction_length`` must then be at most
+            ``model_prediction_length``. Not supported with text. Defaults to None.
+        aggregation_indices
+            0-based steps of the forecast horizon to aggregate over. Defaults to all steps. Requires ``aggregation``.
+        **predict_kwargs
+            Other arguments of ``predict``, e.g. ``batch_size``, ``context_length`` or ``cross_learning``.
 
         Returns
         -------
-        quantiles
-            A list of tensors, one per target in ``inputs``, of shape (n_variates, prediction_length,
-            len(quantile_levels)).
-        mean
-            A list of tensors, one per target in ``inputs``, of shape (n_variates, prediction_length): the median.
+        quantiles : list[torch.Tensor]
+            One tensor per element of ``inputs``, of shape (n_variates, prediction_length, len(quantile_levels)).
+        mean : list[torch.Tensor]
+            One tensor per element of ``inputs``, of shape (n_variates, prediction_length): the median (0.5 quantile)
+            forecast.
+
+            With ``aggregation``, the prediction_length dimension has size 1.
         """
         predictions = self.predict(
             inputs,
@@ -668,30 +745,86 @@ class Chronos3Pipeline(BaseChronosPipeline):
         **predict_kwargs,
     ) -> pd.DataFrame:
         """
-        Forecast the time series of a long-format DataFrame, optionally conditioned on text. The other arguments are
-        those of ``Chronos2Pipeline.predict_df``; ``predict_kwargs`` go to ``Chronos3Pipeline.predict``.
+        Forecast the time series in a long-format DataFrame, optionally conditioned on text.
 
         Parameters
         ----------
-        aggregation, aggregation_indices
-            See ``predict``.
+        df
+            Past data in long format: one row per item and timestamp, with an id column, a timestamp column and one or
+            more target columns. Other columns are past-only covariates, unless they also appear in ``future_df``.
+            Timestamps of each item must be regular, with the same frequency across items.
+        future_df
+            Known future covariates: the id and timestamp columns, plus the covariate columns, with exactly
+            ``prediction_length`` rows per item of ``df`` starting right after its last timestamp. Its covariate columns
+            must also be present in ``df``. Defaults to None (no known future covariates).
+        id_column
+            Name of the column with item ids. Defaults to "item_id".
+        timestamp_column
+            Name of the column with timestamps. Defaults to "timestamp".
+        target
+            Name of the target column, or a list of names to forecast several targets of each item jointly. Defaults to
+            "target".
+        prediction_length
+            Number of steps to forecast. Defaults to ``model_prediction_length``; longer horizons are forecast
+            autoregressively, which may reduce accuracy.
+        quantile_levels
+            Quantile levels to forecast. Levels that the model was not trained on are interpolated; levels outside the
+            trained range are clipped to it. Defaults to [0.1, 0.2, ..., 0.9].
+        batch_size
+            Number of series per forward pass, counting each target and covariate as one series. Defaults to 128.
+        context_length
+            Number of most recent steps of each series that the model reads. Defaults to (and is capped at)
+            ``model_context_length``.
+        aggregation
+            One of "sum", "max" or "min". If set, forecast the quantiles of this aggregate of each target over the steps
+            in ``aggregation_indices``, instead of a forecast per step. ``prediction_length`` must then be at most
+            ``model_prediction_length``. Not supported with text. Defaults to None.
+        aggregation_indices
+            0-based steps of the forecast horizon to aggregate over. Defaults to all steps. Requires ``aggregation``.
         cross_learning
-            See ``predict``: True by default (unlike ``Chronos2Pipeline.predict_df``); False is faster but somewhat
-            less accurate.
+            If True (default), all series in a batch are forecast jointly and share information, so a forecast depends on
+            the other series in its batch (and on ``batch_size``). If False, each series (with its covariates) is forecast
+            on its own: faster, but somewhat less accurate. Ignored for items with text.
+        validate_inputs
+            If True (default), check and normalize the DataFrames before forecasting. Setting it to False saves this
+            overhead, but then ``df`` and ``future_df`` must be sorted by (id, timestamp), timestamps must be regular,
+            and ``future_df`` must have exactly ``prediction_length`` rows per item; otherwise the forecasts may be
+            silently wrong.
+        freq
+            Pandas frequency string of the data (e.g. "h", "D", "W"), used to generate the forecast timestamps. Defaults
+            to the frequency inferred from ``df``. If given, it is used as-is, without checking it against the data.
         text
-            From ``Translator.translate_df`` on the same df, ``future_df`` and ``prediction_length``. Items without
-            text get the no-text tokens. A bound's floor or ceiling clips its target's forecast. The text is embedded
-            by ``self.text_encoder``, created on the model's device; after moving the model, or for another device
-            or dtype, assign a new ``Chronos3TextEncoder``.
+            The text to condition the forecast on, as returned by ``Translator.translate_df`` for the same ``df``,
+            ``future_df`` and ``prediction_length``. Items without text are forecast without it. Requires a text
+            checkpoint. Floors and ceilings stated in the text clip the forecast. Defaults to None.
         trend_differencing
-            See ``predict``. If None (default), it is turned on for daily or coarser data, based on ``freq``
-            (inferred from ``df`` if not given).
+            If True, series with a clear trend are also forecast from their first differences, and the two forecasts are
+            averaged. Defaults to None: enabled for daily or coarser ``freq``.
+        **predict_kwargs
+            Other arguments of ``predict``, e.g. ``symmetric_averaging`` or ``context_upsampling``.
 
         Returns
         -------
-        The forecasts, with the columns ``id_column``, ``timestamp_column``, "target_name", "predictions" (the
-        median) and one per quantile level. With ``aggregation`` (see ``predict``), one row per item and target, at
-        the first timestamp of the forecast horizon.
+        pd.DataFrame
+            One row per item, target and forecast timestamp, with the columns:
+
+            - ``id_column``: the item id
+            - ``timestamp_column``: the forecast timestamp
+            - "target_name": the name of the target column
+            - "predictions": the median forecast
+            - one column per level in ``quantile_levels`` (e.g. "0.1"), with the quantile forecast
+
+            With ``aggregation``, one row per item and target, at the first forecast timestamp.
+
+        Examples
+        --------
+        ```python
+        pred_df = pipeline.predict_df(df, future_df=future_df, prediction_length=24, target="sales")
+
+        # with text (requires a text checkpoint)
+        texts = translator.translate_df(df, text="A promotion doubles sales next week.", prediction_length=24)
+        pred_df = pipeline.predict_df(df, prediction_length=24, text=texts)
+        ```
         """
         if prediction_length is None:
             prediction_length = self.model_prediction_length
@@ -802,29 +935,30 @@ class Chronos3Pipeline(BaseChronosPipeline):
         **kwargs,
     ) -> tuple[list["datasets.DatasetDict"], float]:
         """
-        Make predictions for evaluation on a fev.Task.
+        Forecast all evaluation windows of a ``fev.Task``.
+
+        Requires the ``fev`` package. The results can be passed directly to ``task.evaluation_summary``.
 
         Parameters
         ----------
         task
-            Benchmark task on which the evaluation should be done.
+            The fev task to forecast.
         batch_size
-            Batch size used during evaluation.
+            Number of series per forward pass. Defaults to 128.
         as_univariate
-            If True, each target is its own univariate series and covariates, if any, are ignored. The series are
-            still forecast jointly unless ``cross_learning=False`` is passed.
+            If True, forecast each target as its own univariate series and ignore covariates. Defaults to False.
         texts
-            The ``ForecastTexts`` of each window (in the order of ``task.iter_windows()``), passed to ``predict_df``
-            as ``text``; ``None`` for a window forecasts it without text.
+            One ``ForecastTexts`` per window of ``task.iter_windows()``, passed to ``predict_df`` as ``text``, or None
+            for a window without text. Defaults to None (no text).
         **kwargs
-            Additional keyword arguments for ``predict_df``.
+            Other arguments of ``predict_df``.
 
         Returns
         -------
-        predictions
-            Predictions for each window, each stored as a DatasetDict
-        inference_time_s
-            Total time that it took to make predictions for all windows (in seconds)
+        predictions : list[datasets.DatasetDict]
+            The predictions for each window.
+        inference_time_s : float
+            Total forecasting time over all windows, in seconds.
         """
         try:
             import fev
@@ -885,25 +1019,27 @@ class Chronos3Pipeline(BaseChronosPipeline):
         context_length: int | None = None,
     ) -> tuple[list[torch.Tensor], list[tuple[torch.Tensor, torch.Tensor]]]:
         """
-        Get encoder embeddings for the given time series.
+        Compute the model's encoder embeddings of time series.
 
         Parameters
         ----------
         inputs
-            A 3-d tensor or array (batch, n_variates, history_length), or a list of 1-d or 2-d tensors or arrays; the
-            variates of an input share information.
+            A 3-d ``torch.Tensor`` or ``np.ndarray`` of shape (batch, n_variates, history_length), or a list of 1-d
+            tensors/arrays of shape (history_length,) or 2-d tensors/arrays of shape (n_variates, history_length). The
+            variates of each input share information.
         batch_size
-            The number of series per forward pass, by default 128
+            Number of series per forward pass. Defaults to 128.
         context_length
-            The maximum context length, by default (and at most) the model's context length
+            Number of most recent steps of each series that the model reads. Defaults to (and is capped at)
+            ``model_context_length``.
 
         Returns
         -------
-        embeddings
-            A list of tensors, one per input, of shape (n_variates, num_patches + 2, d_model): the context patches,
-            the [REG] token and one forecast patch.
-        loc_scale
-            A list of (loc, scale) tuples of the instance norm of each input's series.
+        embeddings : list[torch.Tensor]
+            One tensor per input, of shape (n_variates, num_patches + 2, d_model): one embedding per context patch,
+            followed by the [REG] token and one forecast patch.
+        loc_scale : list[tuple[torch.Tensor, torch.Tensor]]
+            One (loc, scale) tuple per input: the location and scale used to normalize each of its series.
         """
         if context_length is None or context_length > self.model_context_length:
             context_length = self.model_context_length
@@ -934,10 +1070,21 @@ class Chronos3Pipeline(BaseChronosPipeline):
     @classmethod
     def from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs):
         """
-        Load the model, either from a local path, S3 prefix or from the HuggingFace Hub.
-        Supports the same arguments as ``AutoConfig`` and ``AutoModel`` from ``transformers``.
-        Without a ``dtype``, the model loads in the checkpoint's dtype on a CUDA ``device_map`` and in float32
-        otherwise.
+        Load a Chronos-3 pipeline from the Hugging Face Hub, a local directory or an S3 prefix.
+
+        Parameters
+        ----------
+        pretrained_model_name_or_path
+            Hugging Face model id (e.g. "amazon/chronos-3"), local path, or S3 URI ("s3://...").
+        *args, **kwargs
+            Passed to ``transformers.AutoConfig.from_pretrained`` and ``PreTrainedModel.from_pretrained``. Common
+            options are ``device_map`` (e.g. "cuda", "cpu" or "auto") and ``dtype``. Without a ``dtype``, the model
+            loads in the checkpoint's dtype on CUDA and in float32 otherwise.
+
+        Returns
+        -------
+        Chronos3Pipeline
+            The loaded pipeline.
         """
         if str(pretrained_model_name_or_path).startswith("s3://"):
             return BaseChronosPipeline.from_pretrained(pretrained_model_name_or_path, *args, **kwargs)
@@ -956,7 +1103,16 @@ class Chronos3Pipeline(BaseChronosPipeline):
         return cls(model=Chronos3Model.from_pretrained(pretrained_model_name_or_path, *args, **kwargs))
 
     def save_pretrained(self, save_directory: str | Path, *args, **kwargs):
-        """Save the underlying model to a local directory or to HuggingFace Hub."""
+        """
+        Save the model to a local directory, from which ``from_pretrained`` can load it.
+
+        Parameters
+        ----------
+        save_directory
+            Directory to save to; created if it does not exist.
+        *args, **kwargs
+            Passed to ``transformers.PreTrainedModel.save_pretrained`` (e.g. ``push_to_hub=True``).
+        """
         self.model.save_pretrained(save_directory, *args, **kwargs)
 
 
