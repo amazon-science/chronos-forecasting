@@ -1,0 +1,5 @@
+mkdocs-material==9.7.7
+mkdocs-jupyter==0.26.3
+mkdocstrings[python]==1.0.8
+mike==2.2.0
+ruff  # formats signatures (separate_signature)
