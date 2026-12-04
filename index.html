@@ -1,5 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Chronos</title></head>
-<body><h1>Hello world</h1><p>Chronos documentation coming soon.</p></body>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Redirecting</title>
+  <noscript>
+    <meta http-equiv="refresh" content="1; url=latest/" />
+  </noscript>
+  <script>
+    window.location.replace(
+      "latest/" + window.location.search + window.location.hash
+    );
+  </script>
+</head>
+<body>
+  Redirecting to <a href="latest/">latest/</a>...
+</body>
 </html>
