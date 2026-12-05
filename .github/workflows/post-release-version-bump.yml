@@ -1,0 +1,58 @@
+name: Post-release version bump
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  bump-version:
+    # Skip pre-releases (e.g. 3.0.0rc1) so the version on main is only bumped after a final release
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Compute next dev version
+        id: version
+        run: |
+          python - <<'EOF' >> "$GITHUB_OUTPUT"
+          import re
+          from pathlib import Path
+
+          text = Path("src/chronos/__about__.py").read_text()
+          current = re.search(r'__version__ = "([^"]+)"', text).group(1)
+          m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", current)
+          if m is None:
+              # Version on main is already a dev/pre-release version -> nothing to do
+              print("skip=true")
+          else:
+              major, minor, patch = map(int, m.groups())
+              print("skip=false")
+              print(f"current={current}")
+              print(f"next={major}.{minor}.{patch + 1}.dev0")
+          EOF
+
+      - name: Open PR
+        if: steps.version.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT: ${{ steps.version.outputs.current }}
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          branch="bump-version-$NEXT"
+          sed -i "s/__version__ = \"$CURRENT\"/__version__ = \"$NEXT\"/" src/chronos/__about__.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "Bump version to $NEXT"
+          git push origin "$branch"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "Bump version post $CURRENT" \
+            --body "Automated version bump to \`$NEXT\` after release \`$CURRENT\`."
