@@ -128,6 +128,11 @@ def make_future_df(
     item_ids = df[id_column].to_numpy()[indptr[:-1]]  # first-appearance order
 
     offset = pd.tseries.frequencies.to_offset(freq)
+    daily_tz = last_ts.tz if isinstance(offset, pd.offsets.Day) else None
+    if daily_tz is not None:
+        # Calendar days advance at the same local time across DST transitions.
+        last_ts = last_ts.tz_localize(None)
+
     if last_ts.tz is None and isinstance(offset, (pd.offsets.Tick, pd.offsets.Day)):
         # steps of a fixed length: the first one through pandas (it picks the unit), the others by integer arithmetic
         first = last_ts + offset
@@ -141,10 +146,14 @@ def make_future_df(
             warnings.simplefilter("ignore", category=pd.errors.PerformanceWarning)
             future_ts = np.stack([last_ts + step * offset for step in range(1, prediction_length + 1)], axis=1).ravel()
 
+    future_index = pd.DatetimeIndex(future_ts)
+    if daily_tz is not None:
+        future_index = future_index.tz_localize(daily_tz)
+
     return pd.DataFrame(
         {
             id_column: np.repeat(item_ids, prediction_length),
-            timestamp_column: pd.DatetimeIndex(future_ts),
+            timestamp_column: future_index,
         }
     )
 

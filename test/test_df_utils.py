@@ -102,6 +102,21 @@ def test_make_future_df_infers_freq_when_not_provided():
         assert pd.tseries.frequencies.to_offset(pd.infer_freq(series_future)) == pd.tseries.frequencies.to_offset("D")
 
 
+@pytest.mark.parametrize("freq", ["D", "2D", "24h"])
+def test_make_future_df_generates_timezone_aware_timestamps_across_dst(freq):
+    timezone = "America/New_York"
+    cutoffs = pd.DatetimeIndex(["2026-03-07", "2026-10-31"], tz=timezone)
+    df = pd.DataFrame({"item_id": ["spring", "fall"], "timestamp": cutoffs})
+
+    future = make_future_df(df, prediction_length=3, freq=freq)
+
+    expected = pd.date_range(cutoffs[0], periods=4, freq=freq)[1:].append(
+        pd.date_range(cutoffs[1], periods=4, freq=freq)[1:]
+    )
+    assert future["item_id"].tolist() == ["spring"] * 3 + ["fall"] * 3
+    pd.testing.assert_index_equal(pd.DatetimeIndex(future["timestamp"]), expected.rename("timestamp"))
+
+
 # Tests for get_series_lengths and categorical item ids
 
 
