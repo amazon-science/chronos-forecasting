@@ -128,12 +128,14 @@ def make_future_df(
     item_ids = df[id_column].to_numpy()[indptr[:-1]]  # first-appearance order
 
     offset = pd.tseries.frequencies.to_offset(freq)
-    daily_tz = last_ts.tz if isinstance(offset, pd.offsets.Day) else None
-    if daily_tz is not None:
-        # Calendar days advance at the same local time across DST transitions.
-        last_ts = last_ts.tz_localize(None)
+    is_calendar_day = isinstance(offset, pd.offsets.Day)
+    is_fixed_step = is_calendar_day or isinstance(offset, pd.offsets.Tick)
+    tz = last_ts.tz
+    if is_fixed_step and tz is not None:
+        # step in naive time: local wall time for calendar days (same local time across DST), UTC for elapsed time
+        last_ts = last_ts.tz_localize(None) if is_calendar_day else last_ts.tz_convert(None)
 
-    if last_ts.tz is None and isinstance(offset, (pd.offsets.Tick, pd.offsets.Day)):
+    if is_fixed_step:
         # steps of a fixed length: the first one through pandas (it picks the unit), the others by integer arithmetic
         first = last_ts + offset
         _ = last_ts + prediction_length * offset  # a last step that is out of bounds raises here, as in the loop
@@ -147,8 +149,12 @@ def make_future_df(
             future_ts = np.stack([last_ts + step * offset for step in range(1, prediction_length + 1)], axis=1).ravel()
 
     future_index = pd.DatetimeIndex(future_ts)
-    if daily_tz is not None:
-        future_index = future_index.tz_localize(daily_tz)
+    if is_fixed_step and tz is not None:
+        if is_calendar_day:
+            # wall times skipped by DST move forward to the first valid time, repeated ones resolve to standard time
+            future_index = future_index.tz_localize(tz, nonexistent="shift_forward", ambiguous=False)
+        else:
+            future_index = future_index.tz_localize("UTC").tz_convert(tz)
 
     return pd.DataFrame(
         {
