@@ -11,8 +11,15 @@ import torch
 from botocore.exceptions import ClientError
 
 from chronos import Chronos3Pipeline
-from chronos.chronos3 import Chronos3Config, Chronos3Model
-from chronos.chronos3.text import BedrockTranslator, Chronos3TextInputs, ForecastTexts, ItemTranslation, Statement
+from chronos.chronos3 import Chronos3Config, Chronos3Model, Chronos3TextConfig
+from chronos.chronos3.text import (
+    BedrockTranslator,
+    Chronos3TextEncoder,
+    Chronos3TextInputs,
+    ForecastTexts,
+    ItemTranslation,
+    Statement,
+)
 from chronos.chronos3.text._position_rows import position_row
 from chronos.chronos3.text.encoding import _build_item_text
 
@@ -270,3 +277,174 @@ def test_bedrock_translator_raises_a_cache_error_without_a_cache_point():
     with pytest.raises(ClientError), pytest.warns(UserWarning, match="cache point"):
         translator.translate_df(df, {"a": "Sales jump tomorrow."}, prediction_length=4, target="sales")
     assert len(client.requests) == 2
+
+
+def _text_pipeline(
+    *,
+    scale_hint_distance: float | None = None,
+    num_row_tags: int | None = None,
+    max_series_tokens: int = 4,
+    max_position_row_tokens: int = 2,
+) -> Chronos3Pipeline:
+    torch.manual_seed(0)
+    config = Chronos3Config(
+        d_model=32,
+        d_kv=8,
+        d_ff=48,
+        num_layers=2,
+        num_heads=4,
+        chronos_config={
+            "context_length": 32,
+            "input_patch_size": 4,
+            "input_patch_stride": 4,
+            "output_patch_size": 4,
+            "quantiles": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+            "max_output_patches": 2,
+        },
+        text_config={
+            "embed_dim": 8,
+            "scale_hint_distance": scale_hint_distance,
+            "num_row_tags": num_row_tags,
+            "embedding_model_id": "unused",
+            "max_series_tokens": max_series_tokens,
+            "max_position_row_tokens": max_position_row_tokens,
+        },
+    )
+    return Chronos3Pipeline(Chronos3Model(config).eval())
+
+
+def _stub_embed(encoder: Chronos3TextEncoder) -> None:
+    caps = {"series": encoder.spec.max_series_tokens, "marker": encoder.spec.max_position_row_tokens}
+
+    def embed(texts: list[tuple[str, str]]) -> list[torch.Tensor]:
+        return [
+            torch.randn(caps[pooling], 8, generator=torch.Generator().manual_seed(hash(t) % 2**31))
+            for t, pooling in texts
+        ]
+
+    encoder._embed = embed  # type: ignore[method-assign]
+
+
+def test_text_encoder_skips_loading_when_batch_has_no_text(monkeypatch):
+    pipeline = _text_pipeline()
+    assert pipeline.text_encoder is not None
+    monkeypatch.setattr(
+        pipeline.text_encoder,
+        "_load",
+        lambda: pytest.fail("embedding model should not be loaded when a batch has no text"),
+    )
+
+    empty_item = _build_item_text(
+        None, columns=["sales", "price"], n_targets=1, context_length=20, prediction_length=4
+    )
+    assert pipeline.text_encoder._embed([]) == []
+    assert pipeline.text_encoder([empty_item]) == Chronos3TextInputs()
+
+    df, future = _df()
+    # empty ForecastTexts never loads the embedding model
+    empty_forecast = pipeline.predict_df(
+        df,
+        future,
+        target="sales",
+        prediction_length=4,
+        text=ForecastTexts(freq="D", prediction_length=4, text_version=1),
+    )
+    without = pipeline.predict_df(
+        df,
+        future,
+        target="sales",
+        prediction_length=4,
+        cross_learning=False,
+        symmetric_averaging=False,
+        trend_differencing=False,
+        context_upsampling=False,
+    )
+    pd.testing.assert_frame_equal(empty_forecast, without)
+
+    # partial ForecastTexts with batch_size=1 leaves item "b" in its own textless batch
+    _stub_embed(pipeline.text_encoder)
+    partial = pipeline.predict_df(df, future, target="sales", prediction_length=4, batch_size=1, text=_translated())
+    b = partial["item_id"] == "b"
+    np.testing.assert_allclose(partial.loc[b, "predictions"], without.loc[b, "predictions"], rtol=1e-5)
+
+
+def test_text_encoder_respects_optional_scale_hints_and_row_tags():
+    item_with_hints = _build_item_text(
+        _translated().items["a"], columns=["sales", "price"], n_targets=1, context_length=20, prediction_length=4
+    )
+    no_hints_cfg = Chronos3TextConfig(
+        embed_dim=8,
+        scale_hint_distance=None,
+        num_row_tags=None,
+        embedding_model_id="unused",
+        max_series_tokens=4,
+        max_position_row_tokens=2,
+    )
+    no_hints_enc = Chronos3TextEncoder(no_hints_cfg)
+    _stub_embed(no_hints_enc)
+    encoded_plain = no_hints_enc([item_with_hints])
+    assert encoded_plain.scale_hints is None
+    assert encoded_plain.row_tags is None
+
+    # end-to-end forecast succeeds on a checkpoint without scale hints or row tags
+    pipeline = _text_pipeline(scale_hint_distance=None, num_row_tags=None)
+    assert pipeline.text_encoder is not None
+    _stub_embed(pipeline.text_encoder)
+    df, future = _df()
+    pred = pipeline.predict_df(df, future, target="sales", prediction_length=4, text=_translated())
+    assert len(pred) == 8
+
+    # with both enabled, scale_hints and row_tags are emitted only when present in the batch
+    full_cfg = Chronos3TextConfig(
+        embed_dim=8,
+        scale_hint_distance=10.0,
+        num_row_tags=11,
+        embedding_model_id="unused",
+        max_series_tokens=4,
+        max_position_row_tokens=2,
+    )
+    full_enc = Chronos3TextEncoder(full_cfg)
+    _stub_embed(full_enc)
+    encoded_full = full_enc([item_with_hints])
+    assert encoded_full.scale_hints is not None and encoded_full.scale_hints.shape == (5, 1)
+    assert encoded_full.scale_hints[0, 0].item() == 50.0
+    assert torch.isnan(encoded_full.scale_hints[1:]).all()
+    assert encoded_full.row_tags is not None and encoded_full.row_tags.tolist() == [-1, -1, 1, 9, 2]
+
+    hintless_item = _build_item_text(
+        ItemTranslation(
+            cutoff=CUTOFF, statements=(Statement("Price is higher.", type="level_shift", variate="price"),)
+        ),
+        columns=["sales", "price"],
+        n_targets=1,
+        context_length=20,
+        prediction_length=4,
+    )
+    encoded_hintless = full_enc([hintless_item])
+    assert encoded_hintless.scale_hints is None
+    assert encoded_hintless.row_tags is not None
+
+
+def test_text_encoder_allocates_slots_for_position_row_tokens():
+    cfg = Chronos3TextConfig(
+        embed_dim=8,
+        embedding_model_id="unused",
+        max_series_tokens=2,
+        max_position_row_tokens=4,
+    )
+    encoder = Chronos3TextEncoder(cfg)
+    _stub_embed(encoder)
+    item = _build_item_text(
+        ItemTranslation(
+            cutoff=CUTOFF,
+            statements=(Statement("Sales jump at step 1.", type="jump", episodes=((1, 1),)),),
+        ),
+        columns=["sales"],
+        n_targets=1,
+        context_length=20,
+        prediction_length=4,
+    )
+    encoded = encoder([item])
+    assert encoded.embeds is not None and encoded.mask is not None
+    assert encoded.embeds.shape == (2, 4, 8)
+    assert encoded.mask.sum(dim=-1).tolist() == [2, 4]
