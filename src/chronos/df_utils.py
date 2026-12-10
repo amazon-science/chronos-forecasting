@@ -128,7 +128,13 @@ def make_future_df(
     item_ids = df[id_column].to_numpy()[indptr[:-1]]  # first-appearance order
 
     offset = pd.tseries.frequencies.to_offset(freq)
-    if last_ts.tz is None and isinstance(offset, (pd.offsets.Tick, pd.offsets.Day)):
+    tz = last_ts.tz
+    # Tick offsets other than Day (pandas 2 treats Day as a Tick) step by elapsed time, all others by local wall time
+    is_elapsed = isinstance(offset, pd.offsets.Tick) and not isinstance(offset, pd.offsets.Day)
+    if tz is not None:
+        last_ts = last_ts.tz_convert(None) if is_elapsed else last_ts.tz_localize(None)
+
+    if isinstance(offset, (pd.offsets.Tick, pd.offsets.Day)):
         # steps of a fixed length: the first one through pandas (it picks the unit), the others by integer arithmetic
         first = last_ts + offset
         _ = last_ts + prediction_length * offset  # a last step that is out of bounds raises here, as in the loop
@@ -141,10 +147,17 @@ def make_future_df(
             warnings.simplefilter("ignore", category=pd.errors.PerformanceWarning)
             future_ts = np.stack([last_ts + step * offset for step in range(1, prediction_length + 1)], axis=1).ravel()
 
+    future_index = pd.DatetimeIndex(future_ts)
+    if tz is not None and is_elapsed:
+        future_index = future_index.tz_localize("UTC").tz_convert(tz)
+    elif tz is not None:
+        # wall times skipped by DST move forward to the first valid time, repeated ones resolve to standard time
+        future_index = future_index.tz_localize(tz, nonexistent="shift_forward", ambiguous=False)
+
     return pd.DataFrame(
         {
             id_column: np.repeat(item_ids, prediction_length),
-            timestamp_column: pd.DatetimeIndex(future_ts),
+            timestamp_column: future_index,
         }
     )
 

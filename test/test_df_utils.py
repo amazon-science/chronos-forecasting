@@ -102,6 +102,46 @@ def test_make_future_df_infers_freq_when_not_provided():
         assert pd.tseries.frequencies.to_offset(pd.infer_freq(series_future)) == pd.tseries.frequencies.to_offset("D")
 
 
+@pytest.mark.parametrize("freq", ["D", "2D", "24h"])
+def test_make_future_df_generates_timezone_aware_timestamps_across_dst(freq):
+    timezone = "America/New_York"
+    cutoffs = pd.DatetimeIndex(["2026-03-07", "2026-10-31"], tz=timezone)
+    df = pd.DataFrame({"item_id": ["spring", "fall"], "timestamp": cutoffs})
+
+    future = make_future_df(df, prediction_length=3, freq=freq)
+
+    expected = pd.date_range(cutoffs[0], periods=4, freq=freq)[1:].append(
+        pd.date_range(cutoffs[1], periods=4, freq=freq)[1:]
+    )
+    assert future["item_id"].tolist() == ["spring"] * 3 + ["fall"] * 3
+    pd.testing.assert_index_equal(pd.DatetimeIndex(future["timestamp"]), expected.rename("timestamp"))
+
+
+@pytest.mark.parametrize(
+    "timezone, last_ts, freq, expected",
+    [
+        # midnight skipped when DST starts: shift forward to the first valid time
+        ("America/Santiago", "2026-09-05", "D", ["2026-09-06 01:00-03:00", "2026-09-07 00:00-03:00"]),
+        ("America/Santiago", "2026-08-30", "W-SUN", ["2026-09-06 01:00-03:00", "2026-09-13 00:00-03:00"]),
+        ("Atlantic/Azores", "2026-03-22", "W-SUN", ["2026-03-29 01:00+00:00", "2026-04-05 00:00+00:00"]),
+        # midnight repeated when DST ends: resolve to standard time
+        ("Atlantic/Azores", "2026-10-24", "D", ["2026-10-25 00:00-01:00", "2026-10-26 00:00-01:00"]),
+        ("Atlantic/Azores", "2026-10-18", "W-SUN", ["2026-10-25 00:00-01:00", "2026-11-01 00:00-01:00"]),
+        ("America/New_York", "2026-03-07 02:30", "D", ["2026-03-08 03:00-04:00", "2026-03-09 02:30-04:00"]),
+        ("America/New_York", "2026-10-31 01:30", "D", ["2026-11-01 01:30-05:00", "2026-11-02 01:30-05:00"]),
+        # month starts keep local midnight across the DST change
+        ("America/Santiago", "2026-08-01", "MS", ["2026-09-01 00:00-04:00", "2026-10-01 00:00-03:00"]),
+    ],
+)
+def test_make_future_df_resolves_nonexistent_and_ambiguous_calendar_timestamps(timezone, last_ts, freq, expected):
+    df = pd.DataFrame({"item_id": ["A"], "timestamp": pd.DatetimeIndex([last_ts], tz=timezone)})
+
+    future = make_future_df(df, prediction_length=2, freq=freq)
+
+    expected_index = pd.DatetimeIndex([pd.Timestamp(ts).tz_convert(timezone) for ts in expected], name="timestamp")
+    pd.testing.assert_index_equal(pd.DatetimeIndex(future["timestamp"]), expected_index)
+
+
 # Tests for get_series_lengths and categorical item ids
 
 
