@@ -30,6 +30,16 @@ def test_when_chronos_bolt_model_uses_bfloat16_then_unscaled_predictions_use_flo
     assert output.quantile_preds.dtype == torch.float32
 
 
+def test_when_mask_is_given_then_masked_steps_do_not_move_the_forecast(pipeline):
+    context = torch.randn(3, 40).cumsum(-1)
+    mask = torch.ones_like(context)
+    mask[:, :8] = 0
+    with torch.no_grad():
+        expected = pipeline.model(torch.where(mask > 0, context, torch.nan)).quantile_preds
+        actual = pipeline.model(torch.where(mask > 0, context, 1e6), mask=mask).quantile_preds
+    torch.testing.assert_close(actual, expected)
+
+
 def test_base_chronos_pipeline_loads_from_huggingface():
     BaseChronosPipeline.from_pretrained("amazon/chronos-bolt-tiny", device_map="cpu")
 

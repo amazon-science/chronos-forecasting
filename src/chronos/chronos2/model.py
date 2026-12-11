@@ -382,6 +382,8 @@ class Chronos2Model(PreTrainedModel):
     def _prepare_patched_context(
         self, context: torch.Tensor, context_mask: torch.Tensor | None = None
     ) -> tuple[torch.Tensor, torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+        if context_mask is not None:  # masked steps must not move the instance norm
+            context = torch.where(context_mask > 0, context, torch.nan)
         context_mask = (
             context_mask.to(context.dtype)
             if context_mask is not None
