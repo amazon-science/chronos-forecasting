@@ -38,6 +38,17 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _has_non_cpu_tensor(obj) -> bool:
+    """Return True if ``obj`` is, or contains, a ``torch.Tensor`` that is not on the CPU."""
+    if isinstance(obj, torch.Tensor):
+        return obj.device.type != "cpu"
+    if isinstance(obj, Mapping):
+        return any(_has_non_cpu_tensor(value) for value in obj.values())
+    if isinstance(obj, (list, tuple)):
+        return any(_has_non_cpu_tensor(item) for item in obj)
+    return False
+
+
 class Chronos2Pipeline(BaseChronosPipeline):
     forecast_type: ForecastType = ForecastType.QUANTILES
     default_context_length: int = 2048
@@ -74,6 +85,11 @@ class Chronos2Pipeline(BaseChronosPipeline):
         )
         prob_mass = (boundaries[2:] - boundaries[:-2]) / 2
         return prob_mass / prob_mass.sum()
+
+    def _use_pin_memory(self, inputs) -> bool:
+        # Pinned memory speeds up CPU -> GPU copies, but only CPU tensors can be pinned,
+        # so pinning is skipped when any input tensor is already on an accelerator.
+        return self.model.device.type == "cuda" and not _has_non_cpu_tensor(inputs)
 
     @property
     def model_context_length(self) -> int:
@@ -626,7 +642,7 @@ class Chronos2Pipeline(BaseChronosPipeline):
             mode=DatasetMode.TEST,
         )
         test_loader = DataLoader(
-            test_dataset, batch_size=None, pin_memory=self.model.device.type == "cuda", shuffle=False, drop_last=False
+            test_dataset, batch_size=None, pin_memory=self._use_pin_memory(inputs), shuffle=False, drop_last=False
         )
 
         all_predictions: list[torch.Tensor] = []
@@ -1118,7 +1134,7 @@ class Chronos2Pipeline(BaseChronosPipeline):
             test_dataset,
             batch_size=None,
             num_workers=0,
-            pin_memory=self.model.device.type == "cuda",
+            pin_memory=self._use_pin_memory(inputs),
             shuffle=False,
             drop_last=False,
         )
