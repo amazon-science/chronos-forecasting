@@ -8,49 +8,69 @@ on:
   schedule:
     - cron: "0 8 * * *" # Run at 8 AM UTC
 
-
 permissions:
   contents: read
 
+# Cancel superseded runs on PRs; never cancel runs on main
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RUFF_VERSION: "0.17.7"
+
 jobs:
-  type-check:
-    strategy:
-      max-parallel: 4
-      fail-fast: false
-      matrix:
-        python-version: ["3.11"]
-        platform: [ubuntu-latest]
-
-    runs-on: ${{ matrix.platform }}
-
+  lint:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v10
+      - name: Lint with ruff
+        run: uvx ruff@${RUFF_VERSION} check --output-format=github .
+      - name: Check formatting with ruff
+        run: uvx ruff@${RUFF_VERSION} format --check .
+
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up uv and Python 3.11
+        uses: astral-sh/setup-uv@v10
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.11"
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
       - name: Install dependencies
-        run: pip install ".[typecheck]" -f https://download.pytorch.org/whl/cpu/torch_stable.html
+        run: uv pip install ".[typecheck]" --torch-backend cpu
       - name: Type checks with mypy
         run: mypy src test
 
   test:
     strategy:
-      max-parallel: 4
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
-        platform: [ubuntu-latest]
+        # PRs: oldest + newest supported Python only. main pushes + nightly: full matrix.
+        python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11", "3.14"]' || '["3.11", "3.12", "3.13", "3.14"]') }}
 
-    runs-on: ${{ matrix.platform }}
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v10
         with:
           python-version: ${{ matrix.python-version }}
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+      - name: Cache Hugging Face Hub models
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-hub-${{ hashFiles('test/**/*.py') }}
+          restore-keys: hf-hub-
       - name: Install dependencies
-        run: pip install ".[test]" -f https://download.pytorch.org/whl/cpu/torch_stable.html
+        run: uv pip install ".[test]" --torch-backend cpu
       - name: Test with pytest
         run: pytest
