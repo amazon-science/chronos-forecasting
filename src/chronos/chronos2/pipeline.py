@@ -561,7 +561,8 @@ class Chronos2Pipeline(BaseChronosPipeline):
         -------
         predictions : list[torch.Tensor]
             The model's predictions, one tensor per target time series (univariate or multivariate) in `inputs`, of
-            shape (n_variates, n_quantiles, prediction_length).
+            shape (n_variates, n_quantiles, prediction_length). The quantiles are sorted along the quantile axis,
+            so they are non-decreasing in the quantile level.
 
         """
         model_prediction_length = self.model_prediction_length
@@ -715,6 +716,9 @@ class Chronos2Pipeline(BaseChronosPipeline):
         batch_prediction = torch.cat(predictions, dim=-1)[..., :prediction_length].to(
             dtype=torch.float32, device="cpu"
         )
+        # The quantile head can output crossing quantiles (e.g., a 0.2 quantile below the 0.1 quantile). Sort along
+        # the quantile axis once for the whole batch, which is much cheaper than sorting each task's tensor separately.
+        batch_prediction = batch_prediction.sort(dim=-2).values
 
         return [batch_prediction[start:end] for (start, end) in target_idx_ranges]
 
