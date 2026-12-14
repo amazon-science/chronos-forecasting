@@ -11,9 +11,9 @@ on:
 permissions:
   contents: read
 
-# Cancel superseded runs on PRs; never cancel runs on main
+# Cancel superseded runs on PRs; runs on main/schedule each get their own group so none are skipped
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:

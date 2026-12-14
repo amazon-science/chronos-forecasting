@@ -47,8 +47,8 @@ extras = [
   "chronos-forecasting[text]",
   "peft>=0.18.1,<1",
   "fev>=0.8.0,<1",
-  # datasets<4.2 breaks on Python 3.14; drop once fev allows datasets 5.x
-  "datasets>=4.2",
+  # datasets<4.4 does not support Python 3.14; remove once we require fev>=0.11
+  "datasets>=4.4; python_version >= '3.14'",
   "pandas[pyarrow]>=2.2.2,<4",
 ]
 test = ["pytest~=8.0", "chronos-forecasting[extras]"]
