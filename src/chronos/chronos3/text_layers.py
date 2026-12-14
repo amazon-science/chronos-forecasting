@@ -112,7 +112,7 @@ def context_scale_features(context: torch.Tensor, scale: torch.Tensor) -> torch.
     B, L = x.shape
     finite = torch.isfinite(x)
     first = torch.where(finite.any(-1), finite.int().argmax(-1), torch.full((B,), L, device=x.device))
-    n = (L - first).to(torch.float64)
+    n = (L - first).float()  # exact: n < 2**24, and the fractions are powers of two (MPS has no float64)
     denom = scale.float().view(B, 1).clamp_min(1e-12)
     features = []
     for f in SCALE_FRACTIONS:
