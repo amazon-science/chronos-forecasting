@@ -201,7 +201,7 @@ def weighted_quantile(
     # Place each sample at the midpoint of its probability mass, so that equally weighted
     # samples and symmetric inputs give unbiased and symmetric quantiles
     cumul_weights = torch.cumsum(sorted_weights, dim=-1) - sorted_weights / 2
-    cumul_weights = torch.clamp(cumul_weights, max=1.0)
+    cumul_weights = torch.clamp(cumul_weights, min=0.0, max=1.0)
 
     # Get interpolated quantiles
     interpolated_quantiles = interpolate_quantiles(
