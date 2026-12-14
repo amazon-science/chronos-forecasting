@@ -7,7 +7,6 @@
 [![huggingface](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Datasets-FFD21E)](https://huggingface.co/datasets/autogluon/chronos_datasets)
 [![huggingface](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Models-FFD21E)](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444)
 [![fev](https://img.shields.io/static/v1?label=fev&message=Benchmark&color=B31B1B&logo=github)](https://github.com/autogluon/fev)
-[![aws](https://img.shields.io/static/v1?label=SageMaker&message=Deploy&color=FF9900&logo=amazon-web-services)](notebooks/deploy-chronos-to-amazon-sagemaker.ipynb)
 [![faq](https://img.shields.io/badge/FAQ-Questions%3F-blue)](https://github.com/amazon-science/chronos-forecasting/issues?q=is%3Aissue+label%3AFAQ)
 [![License: MIT](https://img.shields.io/badge/License-Apache--2.0-green.svg)](https://opensource.org/licenses/Apache-2.0)
 
@@ -15,22 +14,41 @@
 
 
 ## 🚀 News
-- **5 Jun 2026**: ☁️ Deploy Chronos-2 to AWS with [AutoGluon-Cloud](https://github.com/autogluon/autogluon-cloud) — real-time, serverless, or batch inference in 3 lines of code, pandas DataFrames in, forecasts out. See the [new deployment guide](https://auto.gluon.ai/cloud/stable/tutorials/foundation-model-timeseries.html).
-- **30 Dec 2025**: 🧠 Deploy Chronos-2 to AWS with Amazon SageMaker JumpStart — production-ready real-time endpoints on CPU or GPU, ready to integrate into your existing AWS workflows. See the [deployment tutorial](notebooks/deploy-chronos-to-amazon-sagemaker.ipynb).
+- **6 Dec 2026**: 🚀 [Chronos-3](https://huggingface.co/amazon/chronos-3-base) released. Beyond support for univariate, multivariate, and covariate-informed forecasting tasks, it can also be _steered with text_. Chronos-3 achieves state-of-the-art performance on fev-bench, GIFT-Eval and TIME. Check out [this notebook](notebooks/chronos-3-quickstart.ipynb) to get started with Chronos-3.
 - **20 Oct 2025**: 🚀 [Chronos-2](https://huggingface.co/amazon/chronos-2) released. It offers _zero-shot_ support for univariate, multivariate, and covariate-informed forecasting tasks. Chronos-2 achieves the best performance on fev-bench, GIFT-Eval and Chronos Benchmark II amongst pretrained models. Check out [this notebook](notebooks/chronos-2-quickstart.ipynb) to get started with Chronos-2.
 - **12 Dec 2024**: 📊 We released [`fev`](https://github.com/autogluon/fev), a lightweight package for benchmarking time series forecasting models based on the [Hugging Face `datasets`](https://huggingface.co/docs/datasets/en/index) library.
-- **26 Nov 2024**: ⚡️ Chronos-Bolt models released [on HuggingFace](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444). Chronos-Bolt models are more accurate (5% lower error), up to 250x faster and 20x more memory efficient than the original Chronos models of the same size!
+- **26 Nov 2024**: ⚡️ Chronos-Bolt models released [on Hugging Face](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444). Chronos-Bolt models are more accurate (5% lower error), up to 250x faster and 20x more memory efficient than the original Chronos models of the same size!
 - **13 Mar 2024**: 🚀 Chronos [paper](https://arxiv.org/abs/2403.07815) and inference code released.
 
 ## ✨ Introduction
 
-This package provides an interface to the Chronos family of **pretrained time series forecasting models**. The following model types are supported.
+This package provides an interface to the Chronos family of **pretrained time series forecasting models**.
 
-- **Chronos-2**: Our latest model with significantly enhanced capabilities. It offers zero-shot support for univariate, multivariate, and covariate-informed forecasting tasks. Chronos-2 delivers state-of-the-art zero-shot performance across multiple benchmarks (including fev-bench and GIFT-Eval), with the largest improvements observed on tasks that include exogenous features. It also achieves a win rate of over 90% against Chronos-Bolt in head-to-head comparisons. To learn more about Chronos, check out the [technical report](https://arxiv.org/abs/2510.15821).
+**Chronos-3** is our latest model and comes in 5 sizes. It supports univariate, multivariate, and covariate-informed forecasting with up to 32K steps of context and produces probabilistic forecasts for 103 quantile levels from 0.001 to 0.999. Forecasts can optionally be _steered with text_ (see [Forecasting with text](#forecasting-with-text)), but Chronos-3 is highly accurate even without it: even the smallest Chronos-3 model is more accurate than Chronos-2, so we recommend Chronos-3 over all of its predecessors.
+
+### Available Models
+
+<div align="center">
+
+| Model size | Parameters | File size | Recommended for |
+| ---------- | ---------- | ---------- | ---------- |
+| [`chronos-3-tiny`](https://huggingface.co/amazon/chronos-3-tiny) | 25M | 49.5MB | Fastest on CPU; edge devices or strict latency limits |
+| [`chronos-3-mini`](https://huggingface.co/amazon/chronos-3-mini) | 46M | 92.9MB | Edge devices and CPUs with few cores; more accurate than tiny at almost the same cost |
+| [`chronos-3-small`](https://huggingface.co/amazon/chronos-3-small) | 156M | 311MB | CPUs with many cores, or high-throughput inference on GPU |
+| [`chronos-3-base`](https://huggingface.co/amazon/chronos-3-base) | 473M | 947MB | Near-best accuracy at about half the cost of large; requires a GPU |
+| [`chronos-3-large`](https://huggingface.co/amazon/chronos-3-large) | 1.5B | 3.02GB | Best accuracy; requires a GPU |
+
+</div>
+
+<details>
+<summary><b>Predecessor models (Chronos-2, Chronos-Bolt, Chronos)</b></summary>
+
+Beyond Chronos-3, this package supports the entire Chronos family of **pretrained time series forecasting models**. The following predecessor model types are still supported.
+
+- **Chronos-2**: Our first model offering zero-shot support for univariate, multivariate, and covariate-informed forecasting tasks. It also achieves a win rate of over 90% against Chronos-Bolt in head-to-head comparisons. To learn more about Chronos, check out the [technical report](https://arxiv.org/abs/2510.15821).
 - **Chronos-Bolt**: A patch-based variant of Chronos. It chunks the historical time series context into patches of multiple observations, which are then input into the encoder. The decoder then uses these representations to directly generate quantile forecasts across multiple future steps—a method known as direct multi-step forecasting. Chronos-Bolt models are up to 250 times faster and 20 times more memory-efficient than the original Chronos models of the same size. To learn more about Chronos-Bolt, check out this [blog post](https://aws.amazon.com/blogs/machine-learning/fast-and-accurate-zero-shot-forecasting-with-chronos-bolt-and-autogluon/).
 - **Chronos**: The original Chronos family which is based on language model architectures. A time series is transformed into a sequence of tokens via scaling and quantization, and a language model is trained on these tokens using the cross-entropy loss. Once trained, probabilistic forecasts are obtained by sampling multiple future trajectories given the historical context. To learn more about Chronos, check out the [publication](https://openreview.net/forum?id=gerNCVqqtR).
 
-### Available Models
 
 <div align="center">
 
@@ -51,29 +69,25 @@ This package provides an interface to the Chronos family of **pretrained time se
 
 </div>
 
+</details>
+
 ## 📈 Usage
 
 To perform inference with Chronos, the easiest way is to install this package through `pip`:
 
 ```sh
-pip install chronos-forecasting
+pip install "chronos-forecasting>=3.0"
 ```
-
-> [!TIP]
-> For production use, we recommend deploying Chronos-2 to Amazon SageMaker. Two options:
-> - **[AutoGluon-Cloud](https://auto.gluon.ai/cloud/stable/tutorials/foundation-model-timeseries.html)** (recommended) — high-level Python API. Pandas DataFrames in, forecasts out. Real-time, serverless, and batch inference out of the box.
-> - **[SageMaker JumpStart](notebooks/deploy-chronos-to-amazon-sagemaker.ipynb)** — production-ready real-time endpoints on CPU or GPU, ready to integrate into your existing AWS workflows.
-
 
 ### Forecasting
 
-A minimal example showing how to perform forecasting using Chronos-2:
+A minimal example showing how to perform forecasting using Chronos-3:
 
 ```python
 import pandas as pd  # requires: pip install 'pandas[pyarrow]'
-from chronos import Chronos2Pipeline
+from chronos import Chronos3Pipeline
 
-pipeline = Chronos2Pipeline.from_pretrained("amazon/chronos-2", device_map="cuda")
+pipeline = Chronos3Pipeline.from_pretrained("amazon/chronos-3-base", device_map="cuda")
 
 # Load historical target values and past values of covariates
 context_df = pd.read_parquet("https://autogluon.s3.amazonaws.com/datasets/timeseries/electricity_price/train.parquet")
@@ -87,53 +101,44 @@ pred_df = pipeline.predict_df(
     context_df,
     future_df=future_df,
     prediction_length=24,  # Number of steps to forecast
-    quantile_levels=[0.1, 0.5, 0.9],  # Quantile for probabilistic forecast
+    quantile_levels=[0.001, 0.1, 0.5, 0.9, 0.999],  # Quantiles for probabilistic forecast
     id_column="id",  # Column identifying different time series
     timestamp_column="timestamp",  # Column with datetime information
     target="target",  # Column(s) with time series values to predict
 )
 ```
 
-We can now visualize the forecast:
+Chronos-3 can also directly forecast the sum, maximum, or minimum of a series over the forecast horizon. For example, to forecast the peak price over the next day:
 
 ```python
-import matplotlib.pyplot as plt  # requires: pip install matplotlib
-
-ts_context = context_df.set_index("timestamp")["target"].tail(256)
-ts_pred = pred_df.set_index("timestamp")
-ts_ground_truth = test_df.set_index("timestamp")["target"]
-
-ts_context.plot(label="historical data", color="xkcd:azure", figsize=(12, 3))
-ts_ground_truth.plot(label="future data (ground truth)", color="xkcd:grass green")
-ts_pred["predictions"].plot(label="forecast", color="xkcd:violet")
-plt.fill_between(
-    ts_pred.index,
-    ts_pred["0.1"],
-    ts_pred["0.9"],
-    alpha=0.7,
-    label="prediction interval",
-    color="xkcd:light lavender",
-)
-plt.legend()
+peak_df = pipeline.predict_df(context_df, future_df=future_df, prediction_length=24, id_column="id", aggregation="max")
 ```
 
-## Example Notebooks
+For a full walkthrough, see the [quick-start notebook](notebooks/chronos-3-quickstart.ipynb).
 
-- [Chronos-2 Quick Start](notebooks/chronos-2-quickstart.ipynb)
-  &nbsp;
-  <a href="https://studiolab.sagemaker.aws/import/github/amazon-science/chronos-forecasting/blob/main/notebooks/chronos-2-quickstart.ipynb">
-    <img src="https://studiolab.sagemaker.aws/studiolab.svg" alt="Open In SageMaker Studio Lab" height="18" align="absmiddle">
-  </a>
-  &nbsp;
-  <a href="https://colab.research.google.com/github/amazon-science/chronos-forecasting/blob/main/notebooks/chronos-2-quickstart.ipynb">
-    <img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab" height="18" align="absmiddle">
-  </a>
-- [Deploy Chronos-2 to AWS with AutoGluon-Cloud](https://auto.gluon.ai/cloud/stable/tutorials/foundation-model-timeseries.html) (recommended)
-- [Deploy Chronos-2 to AWS with SageMaker JumpStart](notebooks/deploy-chronos-to-amazon-sagemaker.ipynb)
+### Forecasting with text
+
+Chronos-3 can be steered with a natural language description of upcoming events, in two steps: an LLM translates the text into statements the model reads, then `predict_df` forecasts with them. For example, to forecast the CPU demand of a deployment whose traffic is scheduled to return after a failover (translating calls Claude on Amazon Bedrock and needs `pip install "chronos-forecasting[text]>=3.0"` and AWS credentials):
+
+```python
+from chronos.chronos3.text import BedrockTranslator
+
+context_df = pd.read_parquet("https://autogluon.s3.amazonaws.com/chronos-3/examples/failover/context.parquet")
+text = "The traffic that failed over to another region on 2019-01-27 is scheduled to return here at 2019-01-31 12:00, over about 3 hours."
+
+translator = BedrockTranslator("us.anthropic.claude-opus-5-5", region_name="us-east-1", context_length=pipeline.model_context_length)
+forecast_texts = translator.translate_df(context_df, text, prediction_length=576)
+pred_df = pipeline.predict_df(context_df, text=forecast_texts, prediction_length=576)
+```
+
+See the [text notebook](notebooks/chronos-3-text.ipynb) for how it works.
 
 ## 📝 Citation
 
 If you find Chronos models useful for your research, please consider citing the associated papers:
+
+<details>
+<summary><b>BibTeX</b></summary>
 
 ```
 @article{ansari2024chronos,
@@ -154,10 +159,4 @@ If you find Chronos models useful for your research, please consider citing the 
 }
 ```
 
-## 🛡️ Security
-
-See [CONTRIBUTING](CONTRIBUTING.md#security-issue-notifications) for more information.
-
-## 📃 License
-
-This project is licensed under the Apache-2.0 License.
+</details>

@@ -176,7 +176,7 @@ def chronos(
     metrics_path: Path,
     model_id: str = "amazon/chronos-t5-small",
     device: str = "cuda",
-    torch_dtype: str = "bfloat16",
+    dtype: str = "bfloat16",
     batch_size: int = 32,
     num_samples: int = 20,
     temperature: Optional[float] = None,
@@ -201,7 +201,7 @@ def chronos(
             - amazon/chronos-t5-large
     device : str, optional, default = "cuda"
         Device on which inference will be performed
-    torch_dtype : str, optional
+    dtype : str, optional
         Model's dtype, by default "bfloat16"
     batch_size : int, optional, default = 32
         Batch size for inference. For Chronos-Bolt models, significantly larger
@@ -215,12 +215,12 @@ def chronos(
     top_p : Optional[float], optional, default = 1.0
         Top-p sampling, by default None
     """
-    if isinstance(torch_dtype, str):
-        torch_dtype = getattr(torch, torch_dtype)
-    assert isinstance(torch_dtype, torch.dtype)
+    if isinstance(dtype, str):
+        dtype = getattr(torch, dtype)
+    assert isinstance(dtype, torch.dtype)
 
     # Load Chronos
-    pipeline = BaseChronosPipeline.from_pretrained(model_id, device_map=device, torch_dtype=torch_dtype)
+    pipeline = BaseChronosPipeline.from_pretrained(model_id, device_map=device, dtype=dtype)
 
     assert isinstance(pipeline, ChronosPipeline)
 
@@ -243,7 +243,7 @@ def chronos_bolt(
     metrics_path: Path,
     model_id: str = "amazon/chronos-bolt-base",
     device: str = "cuda",
-    torch_dtype: str = "float32",
+    dtype: str = "float32",
     batch_size: int = 32,
 ):
     """Evaluate Chronos-Bolt models.
@@ -263,18 +263,18 @@ def chronos_bolt(
             - amazon/chronos-bolt-base
     device : str, optional, default = "cuda"
         Device on which inference will be performed
-    torch_dtype : str, optional
+    dtype : str, optional
         Model's dtype, by default "bfloat16"
     batch_size : int, optional, default = 32
         Batch size for inference. For Chronos-Bolt models, significantly larger
         batch sizes can be used
     """
-    if isinstance(torch_dtype, str):
-        torch_dtype = getattr(torch, torch_dtype)
-    assert isinstance(torch_dtype, torch.dtype)
+    if isinstance(dtype, str):
+        dtype = getattr(torch, dtype)
+    assert isinstance(dtype, torch.dtype)
 
     # Load Chronos
-    pipeline = BaseChronosPipeline.from_pretrained(model_id, device_map=device, torch_dtype=torch_dtype)
+    pipeline = BaseChronosPipeline.from_pretrained(model_id, device_map=device, dtype=dtype)
 
     assert isinstance(pipeline, ChronosBoltPipeline)
 
@@ -293,7 +293,7 @@ def chronos_2(
     metrics_path: Path,
     model_id: str = "amazon/chronos-2",
     device: str = "cuda",
-    torch_dtype: str = "float32",
+    dtype: str = "float32",
     batch_size: int = 32,
     cross_learning: bool = False,
 ):
@@ -311,7 +311,7 @@ def chronos_2(
             - amazon/chronos-2 FIXME
     device : str, optional, default = "cuda"
         Device on which inference will be performed
-    torch_dtype : str, optional
+    dtype : str, optional
         Model's dtype, by default "bfloat16"
     batch_size : int, optional, default = 32
         Batch size for inference. For Chronos-Bolt models, significantly larger
@@ -320,12 +320,12 @@ def chronos_2(
         If True, cross-learning is enables and model makes joint predictions for all
         items in the batch
     """
-    if isinstance(torch_dtype, str):
-        torch_dtype = getattr(torch, torch_dtype)
-    assert isinstance(torch_dtype, torch.dtype)
+    if isinstance(dtype, str):
+        dtype = getattr(torch, dtype)
+    assert isinstance(dtype, torch.dtype)
 
     # Load Chronos
-    pipeline = BaseChronosPipeline.from_pretrained(model_id, device_map=device, torch_dtype=torch_dtype)
+    pipeline = BaseChronosPipeline.from_pretrained(model_id, device_map=device, dtype=dtype)
 
     assert isinstance(pipeline, Chronos2Pipeline)
 

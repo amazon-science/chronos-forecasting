@@ -11,6 +11,7 @@ from .chronos import (
     MeanScaleUniformBins,
 )
 from .chronos2 import Chronos2ForecastingConfig, Chronos2Model, Chronos2Pipeline
+from .chronos3 import Chronos3Config, Chronos3Model, Chronos3Pipeline
 from .chronos_bolt import ChronosBoltConfig, ChronosBoltPipeline
 
 __all__ = [
@@ -27,4 +28,7 @@ __all__ = [
     "Chronos2ForecastingConfig",
     "Chronos2Model",
     "Chronos2Pipeline",
+    "Chronos3Config",
+    "Chronos3Model",
+    "Chronos3Pipeline",
 ]
