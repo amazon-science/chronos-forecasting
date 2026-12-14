@@ -265,7 +265,9 @@ def test_validate_df_accepts_valid_inputs():
         get_forecast_start_times(df, "h"), series_ids=["A", "B"], n_points=[5, 5], covariates=["cov1"], freq="h"
     )
     # Should not raise.
-    validate_df(df, future_df, ["target"], ["cov1"], prediction_length=5, id_column="item_id", timestamp_column="timestamp")
+    validate_df(
+        df, future_df, ["target"], ["cov1"], prediction_length=5, id_column="item_id", timestamp_column="timestamp"
+    )
 
 
 def test_validate_df_raises_for_missing_required_columns():
@@ -285,7 +287,13 @@ def test_validate_df_raises_for_unknown_known_covariates_names():
     df = create_df(series_ids=["A", "B"], n_points=[10, 12], covariates=["cov1"], freq="h")
     with pytest.raises(ValueError, match="known_covariates_names contains columns not present"):
         validate_df(
-            df, None, ["target"], ["does_not_exist"], prediction_length=5, id_column="item_id", timestamp_column="timestamp"
+            df,
+            None,
+            ["target"],
+            ["does_not_exist"],
+            prediction_length=5,
+            id_column="item_id",
+            timestamp_column="timestamp",
         )
 
 

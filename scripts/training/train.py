@@ -78,14 +78,8 @@ def get_training_job_info() -> Dict:
     if torch.cuda.is_available():
         job_info["device_count"] = torch.cuda.device_count()
 
-        job_info["device_names"] = {
-            idx: torch.cuda.get_device_name(idx)
-            for idx in range(torch.cuda.device_count())
-        }
-        job_info["mem_info"] = {
-            idx: torch.cuda.mem_get_info(device=idx)
-            for idx in range(torch.cuda.device_count())
-        }
+        job_info["device_names"] = {idx: torch.cuda.get_device_name(idx) for idx in range(torch.cuda.device_count())}
+        job_info["mem_info"] = {idx: torch.cuda.mem_get_info(device=idx) for idx in range(torch.cuda.device_count())}
 
     # DDP info
     job_info["torchelastic_launched"] = dist.is_torchelastic_launched()
@@ -140,14 +134,10 @@ def get_next_path(
             lambda x: re.match(f"^{base_fname}{separator}\\d+$", x.stem),
             base_dir.glob(f"*.{file_type}"),
         )
-    run_nums = list(
-        map(lambda x: int(x.stem.replace(base_fname + separator, "")), items)
-    ) + [-1]
+    run_nums = list(map(lambda x: int(x.stem.replace(base_fname + separator, "")), items)) + [-1]
 
     next_num = max(run_nums) + 1
-    fname = f"{base_fname}{separator}{next_num}" + (
-        f".{file_type}" if file_type != "" else ""
-    )
+    fname = f"{base_fname}{separator}{next_num}" + (f".{file_type}" if file_type != "" else "")
 
     return base_dir / fname
 
@@ -169,9 +159,7 @@ def load_model(
     of tokens.
     """
     assert model_type in ["seq2seq", "causal"]
-    AutoModelClass = (
-        AutoModelForSeq2SeqLM if model_type == "seq2seq" else AutoModelForCausalLM
-    )
+    AutoModelClass = AutoModelForSeq2SeqLM if model_type == "seq2seq" else AutoModelForCausalLM
     if random_init:
         log_on_main("Using random initialization", logger)
         config = AutoConfig.from_pretrained(model_id)
@@ -192,9 +180,7 @@ def load_model(
     return model
 
 
-def has_enough_observations(
-    entry: dict, min_length: int = 0, max_missing_prop: float = 1.0
-) -> bool:
+def has_enough_observations(entry: dict, min_length: int = 0, max_missing_prop: float = 1.0) -> bool:
     """
     Check if the given entry has enough observations in the ``"target"`` attribute.
 
@@ -208,10 +194,7 @@ def has_enough_observations(
         The maximum proportion of missing data allowed in the ``"target"``
         attribute.
     """
-    if (
-        len(entry["target"]) >= min_length
-        and np.isnan(entry["target"]).mean() <= max_missing_prop
-    ):
+    if len(entry["target"]) >= min_length and np.isnan(entry["target"]).mean() <= max_missing_prop:
         return True
     return False
 
@@ -241,9 +224,7 @@ class PseudoShuffledIterableDataset(IterableDataset):
         for element in self.base_dataset:
             shuffle_buffer.append(element)
             if len(shuffle_buffer) >= self.shuffle_buffer_length:
-                idx = torch.randint(
-                    len(shuffle_buffer), size=(), generator=self.generator
-                )
+                idx = torch.randint(len(shuffle_buffer), size=(), generator=self.generator)
                 yield shuffle_buffer.pop(idx)
 
         while shuffle_buffer:
@@ -340,9 +321,7 @@ class ChronosDataset(IterableDataset, ShuffleMixin):
         if mode == "training" and self.drop_prob > 0:
             target = entry["target"].copy()
             drop_p = np.random.uniform(low=0.0, high=self.drop_prob)
-            mask = np.random.choice(
-                [True, False], size=len(target), p=[drop_p, 1 - drop_p]
-            )
+            mask = np.random.choice([True, False], size=len(target), p=[drop_p, 1 - drop_p])
             target[mask] = np.nan
             entry["target"] = target
 
@@ -375,9 +354,7 @@ class ChronosDataset(IterableDataset, ShuffleMixin):
 
     def create_training_data(self, data):
         data = Cyclic(data)
-        split_transform = self._create_instance_splitter(
-            "training"
-        ) + FilterTransformation(
+        split_transform = self._create_instance_splitter("training") + FilterTransformation(
             condition=lambda entry: (~np.isnan(entry["past_target"])).sum() > 0
         )
         data = split_transform.apply(data, is_train=True)
@@ -393,9 +370,7 @@ class ChronosDataset(IterableDataset, ShuffleMixin):
 
     def to_hf_format(self, entry: dict) -> dict:
         past_target = torch.tensor(entry["past_target"]).unsqueeze(0)
-        input_ids, attention_mask, scale = self.tokenizer.context_input_transform(
-            past_target
-        )
+        input_ids, attention_mask, scale = self.tokenizer.context_input_transform(past_target)
         future_target = torch.tensor(entry["future_target"]).unsqueeze(0)
         labels, labels_mask = self.tokenizer.label_input_transform(future_target, scale)
         labels[labels_mask == 0] = -100
@@ -410,12 +385,8 @@ class ChronosDataset(IterableDataset, ShuffleMixin):
 
             # Find the index where padding starts
             pad_start_idx = np.searchsorted(1 - entry["past_is_pad"], 1)
-            padded_input_ids, obs_input_ids = torch.tensor_split(
-                input_ids, [pad_start_idx], dim=-1
-            )
-            padded_attention_mask, obs_attention_mask = torch.tensor_split(
-                attention_mask, [pad_start_idx], dim=-1
-            )
+            padded_input_ids, obs_input_ids = torch.tensor_split(input_ids, [pad_start_idx], dim=-1)
+            padded_attention_mask, obs_attention_mask = torch.tensor_split(attention_mask, [pad_start_idx], dim=-1)
 
             # Move padding to the right
             input_ids = torch.cat(
@@ -457,18 +428,11 @@ class ChronosDataset(IterableDataset, ShuffleMixin):
         ]
 
         if self.mode == "training":
-            iterables = [
-                self.create_training_data(dataset) for dataset in preprocessed_datasets
-            ]
+            iterables = [self.create_training_data(dataset) for dataset in preprocessed_datasets]
         elif self.mode == "test":
-            iterables = [
-                self.create_test_data(dataset) for dataset in preprocessed_datasets
-            ]
+            iterables = [self.create_test_data(dataset) for dataset in preprocessed_datasets]
         else:
-            iterables = [
-                self.create_validation_data(dataset)
-                for dataset in preprocessed_datasets
-            ]
+            iterables = [self.create_validation_data(dataset) for dataset in preprocessed_datasets]
 
         worker_info = get_worker_info()
         if worker_info is None:
@@ -477,9 +441,7 @@ class ChronosDataset(IterableDataset, ShuffleMixin):
             worker_id = worker_info.id
             num_workers = worker_info.num_workers
             iterables = list(itertools.islice(iterables, worker_id, None, num_workers))
-            probs = list(
-                itertools.islice(self.probabilities, worker_id, None, num_workers)
-            )
+            probs = list(itertools.islice(self.probabilities, worker_id, None, num_workers))
 
         probs = [prob / sum(probs) for prob in probs]
 
@@ -539,15 +501,12 @@ def main(
     top_p: float = 1.0,
     seed: Optional[int] = None,
 ):
-    if tf32 and not (
-        torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 8
-    ):
+    if tf32 and not (torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 8):
         # TF32 floating point format is available only on NVIDIA GPUs
         # with compute capability 8 and above. See link for details.
         # https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#compute-capability-8-x
         log_on_main(
-            "TF32 format is only available on devices with compute capability >= 8. "
-            "Setting tf32 to False.",
+            "TF32 format is only available on devices with compute capability >= 8. Setting tf32 to False.",
             logger,
         )
         tf32 = False
@@ -589,8 +548,7 @@ def main(
 
     log_on_main(f"Logging dir: {output_dir}", logger)
     log_on_main(
-        f"Loading and filtering {len(training_data_paths)} datasets "
-        f"for training: {training_data_paths}",
+        f"Loading and filtering {len(training_data_paths)} datasets for training: {training_data_paths}",
         logger,
     )
 
@@ -689,9 +647,7 @@ def main(
 
     if is_main_process():
         model.save_pretrained(output_dir / "checkpoint-final")
-        save_training_info(
-            output_dir / "checkpoint-final", training_config=raw_training_config
-        )
+        save_training_info(output_dir / "checkpoint-final", training_config=raw_training_config)
 
 
 if __name__ == "__main__":
