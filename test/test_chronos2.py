@@ -556,6 +556,22 @@ def test_predict_df_with_categorical_item_ids_matches_object_ids(pipeline, categ
     pd.testing.assert_frame_equal(result.astype({"item_id": str}), expected.astype({"item_id": str}))
 
 
+@pytest.mark.parametrize("tz", ["UTC", "Europe/Berlin"])
+def test_predict_df_with_tz_aware_timestamps_matches_naive_timestamps(pipeline, tz):
+    df = create_df(series_ids=["B", "A"], n_points=[10, 15], covariates=["cov"], freq="h")
+    future_df = create_future_df(
+        get_forecast_start_times(df, freq="h"), series_ids=["A", "B"], n_points=[3, 3], covariates=["cov"], freq="h"
+    )
+    expected = pipeline.predict_df(df, future_df=future_df, prediction_length=3)
+
+    df["timestamp"] = df["timestamp"].dt.tz_localize(tz)
+    future_df["timestamp"] = future_df["timestamp"].dt.tz_localize(tz)
+    result = pipeline.predict_df(df, future_df=future_df, prediction_length=3)
+
+    expected["timestamp"] = expected["timestamp"].dt.tz_localize(tz)
+    pd.testing.assert_frame_equal(result, expected)
+
+
 @pytest.mark.parametrize("validate_inputs", [True, False])
 def test_predict_df_with_non_uniform_timestamps_raises_error(pipeline, validate_inputs):
     df = create_df()
