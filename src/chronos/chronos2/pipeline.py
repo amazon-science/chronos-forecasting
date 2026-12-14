@@ -561,6 +561,7 @@ class Chronos2Pipeline(BaseChronosPipeline):
         -------
         The model's predictions, a list of `torch.Tensor` where each element has shape (n_variates, n_quantiles, prediction_length) and the number of
         elements are equal to the number of target time series (univariate or multivariate) in the `inputs`.
+        The quantiles are sorted along the quantile axis, so they are non-decreasing in the quantile level.
 
         """
         model_prediction_length = self.model_prediction_length
@@ -714,6 +715,9 @@ class Chronos2Pipeline(BaseChronosPipeline):
         batch_prediction = torch.cat(predictions, dim=-1)[..., :prediction_length].to(
             dtype=torch.float32, device="cpu"
         )
+        # The quantile head can output crossing quantiles (e.g., a 0.2 quantile below the 0.1 quantile). Sort along
+        # the quantile axis once for the whole batch, which is much cheaper than sorting each task's tensor separately.
+        batch_prediction = batch_prediction.sort(dim=-2).values
 
         return [batch_prediction[start:end] for (start, end) in target_idx_ranges]
 
@@ -791,9 +795,8 @@ class Chronos2Pipeline(BaseChronosPipeline):
 
         predictions: list[torch.Tensor] = self.predict(inputs, prediction_length=prediction_length, **predict_kwargs)
 
-        # Swap quantile and time axes for each prediction and sort along the quantile axis, since the quantile head
-        # can output crossing quantiles (e.g., a 0.2 quantile below the 0.1 quantile)
-        predictions = [rearrange(pred, "... q h -> ... h q").sort(dim=-1).values for pred in predictions]
+        # Swap quantile and time axes for each prediction
+        predictions = [rearrange(pred, "... q h -> ... h q") for pred in predictions]
 
         if set(quantile_levels).issubset(training_quantile_levels):
             # no need to perform intra/extrapolation
