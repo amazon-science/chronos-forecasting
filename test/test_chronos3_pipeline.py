@@ -359,6 +359,31 @@ def test_embed(pipeline):
     assert [ls[0].shape for ls in loc_scales] == [(2,), (1,)]
 
 
+@pytest.mark.parametrize("value", [np.inf, -np.inf])
+@pytest.mark.parametrize("where", ["target", "past_covariates", "future_covariates"])
+def test_infinite_values_are_treated_as_missing(pipeline, value, where):
+    def inputs(fill):
+        rng = np.random.default_rng(0)
+        items = [
+            {
+                "target": rng.normal(size=20),
+                "past_covariates": {"x": rng.normal(size=20)},
+                "future_covariates": {"x": rng.normal(size=4)},
+            }
+            for _ in range(2)
+        ]
+        series = items[0][where] if where == "target" else items[0][where]["x"]
+        series[2] = fill
+        return items
+
+    with pytest.warns(UserWarning, match="infinite values"):
+        predictions = pipeline.predict(inputs(value), prediction_length=4)
+    expected = pipeline.predict(inputs(np.nan), prediction_length=4)
+    for prediction, reference in zip(predictions, expected):
+        assert torch.isfinite(prediction).all()
+        assert torch.equal(prediction, reference)
+
+
 @pytest.mark.parametrize("missing", [[1], [0, 1]], ids=["one variate", "all variates"])
 @pytest.mark.parametrize("skip", [True, False], ids=["default", "off"])
 def test_forecast_of_an_unobserved_row_and_batch_neighbours(pipeline, missing, skip, monkeypatch):
