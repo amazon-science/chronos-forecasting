@@ -36,8 +36,6 @@ git checkout vX.Y.Z
 uv run -p 3.11 --no-project --with-requirements docs/requirements.txt mike deploy --push --update-aliases X.Y latest
 ```
 
-See `.agents/skills/release/SKILL.md` for the full release process.
-
 On the first deploy, also make the site root redirect to `latest`:
 
 ```bash
