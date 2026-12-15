@@ -1,7 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-from .__about__ import __version__
+from importlib import metadata as _metadata
+
 from .base import BaseChronosPipeline, ForecastType
 from .chronos import (
     ChronosConfig,
@@ -13,6 +14,11 @@ from .chronos import (
 from .chronos2 import Chronos2ForecastingConfig, Chronos2Model, Chronos2Pipeline
 from .chronos3 import Chronos3Config, Chronos3Model, Chronos3Pipeline
 from .chronos_bolt import ChronosBoltConfig, ChronosBoltPipeline
+
+try:
+    __version__ = _metadata.version("chronos-forecasting")
+except _metadata.PackageNotFoundError:  # imported from a source tree that was never installed
+    __version__ = "0+unknown"
 
 __all__ = [
     "__version__",

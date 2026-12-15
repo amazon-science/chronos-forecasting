@@ -12,6 +12,8 @@ jobs:
       id-token: write
     steps:
     - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0  # hatch-vcs needs the tags to compute the version
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
