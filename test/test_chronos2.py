@@ -1376,3 +1376,37 @@ def test_validation_dataset_filters_too_short_preprocessed_inputs():
     assert len(batches) == 2
     for batch in batches:
         assert batch["future_target"].shape[-1] == prediction_length
+
+
+
+def test_has_non_cpu_tensor_finds_tensors_in_nested_inputs():
+    from chronos.chronos2.pipeline import _has_non_cpu_tensor
+
+    cpu = torch.zeros(3)
+    meta = torch.empty(3, device="meta")  # stands in for an accelerator tensor
+
+    assert not _has_non_cpu_tensor(cpu)
+    assert not _has_non_cpu_tensor(np.zeros(3))
+    assert not _has_non_cpu_tensor([cpu, np.zeros(3), {"target": cpu, "past_covariates": {"a": cpu}}])
+    assert _has_non_cpu_tensor(meta)
+    assert _has_non_cpu_tensor([cpu, meta])
+    assert _has_non_cpu_tensor([{"target": cpu, "past_covariates": {"a": meta}}])
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires a CUDA device")
+@pytest.mark.parametrize("method", ["embed", "predict"])
+def test_when_inputs_are_on_cuda_then_pipeline_matches_cpu_inputs(method):
+    pipeline = BaseChronosPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cuda")
+    inputs_cpu = torch.rand(2, 1, 17)
+    inputs_cuda = inputs_cpu.cuda()
+
+    if method == "embed":
+        outputs_cpu, _ = pipeline.embed(inputs_cpu)
+        outputs_cuda, _ = pipeline.embed(inputs_cuda)
+    else:
+        outputs_cpu = pipeline.predict(inputs_cpu, prediction_length=3)
+        outputs_cuda = pipeline.predict(inputs_cuda, prediction_length=3)
+
+    assert len(outputs_cpu) == len(outputs_cuda)
+    for out_cpu, out_cuda in zip(outputs_cpu, outputs_cuda):
+        assert torch.allclose(out_cpu, out_cuda, atol=1e-5)
