@@ -32,14 +32,14 @@ classifiers = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chronos"]
 
 [tool.hatch.version]
-path = "src/chronos/__about__.py"
+source = "vcs"  # version comes from the latest vX.Y.Z git tag
 
 [project.optional-dependencies]
 text = ["boto3>=1.37.24,<2"]  # BedrockTranslator: Converse with cachePoint
