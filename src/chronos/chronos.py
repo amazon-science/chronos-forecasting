@@ -104,10 +104,10 @@ class ChronosTokenizer:
 
         Parameters
         ----------
-        context
-            A tensor shaped (batch_size, time_length), containing the
-            timeseries to forecast. Use left-padding with ``torch.nan``
-            to align time series of different lengths.
+        label
+            A tensor shaped (batch_size, prediction_length), containing the
+            label slices of the time series, i.e. the values that follow
+            the context.
         tokenizer_state
             An object returned by ``context_input_transform`` containing
             relevant information to preprocess data, such as location and
@@ -118,9 +118,9 @@ class ChronosTokenizer:
         Returns
         -------
         token_ids
-            A tensor of integers, shaped (batch_size, time_length + 1)
-            if ``config.use_eos_token`` and (batch_size, time_length)
-            otherwise, containing token IDs for the input series.
+            A tensor of integers, shaped (batch_size, prediction_length + 1)
+            if ``config.use_eos_token`` and (batch_size, prediction_length)
+            otherwise, containing token IDs for the label series.
         attention_mask
             A boolean tensor, same shape as ``token_ids``, indicating
             which input observations are not ``torch.nan`` (i.e. not
