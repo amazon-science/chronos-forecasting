@@ -229,6 +229,8 @@ class Chronos3TextEncoder:
             dtype = torch.bfloat16 if bf16 else torch.float32
         self.dtype = dtype
         self.model_id = model_id or self.spec.model_id
+        self._use_scale_hints = tc.scale_hint_distance is not None
+        self._use_row_tags = tc.num_row_tags is not None
         self._model: Any = None
         self._tokenizer: Any = None
 
@@ -242,22 +244,32 @@ class Chronos3TextEncoder:
         # the batch's distinct texts, embedded together
         keys = [None if t is None else (t, "marker" if tag >= 0 else "series") for t, tag, _ in rows]
         wanted = sorted({k for k in keys if k is not None})
+        if not wanted:
+            return Chronos3TextInputs()
         pooled = dict(zip(wanted, self._embed(wanted)))
-        embeds = torch.zeros(len(rows), self.spec.max_series_tokens, self.spec.embed_dim)
+        num_slots = max(self.spec.max_series_tokens, self.spec.max_position_row_tokens)
+        embeds = torch.zeros(len(rows), num_slots, self.spec.embed_dim)
         mask = torch.zeros(embeds.shape[:2], dtype=torch.bool)
         for i, k in enumerate(keys):
             if k is not None:
                 e = pooled[k]
                 embeds[i, : len(e)], mask[i, : len(e)] = e, True
-        scale_hints = torch.full((len(rows), max(1, *(len(h) for *_, h in rows))), torch.nan)
-        for i, (*_, h) in enumerate(rows):
-            scale_hints[i, : len(h)] = torch.tensor(h, dtype=torch.float32)
-        tags = torch.tensor([tag for _, tag, _ in rows], dtype=torch.long)
+        scale_hints: torch.Tensor | None = None
+        if self._use_scale_hints and any(h for *_, h in rows):
+            scale_hints = torch.full((len(rows), max(len(h) for *_, h in rows)), torch.nan)
+            for i, (*_, h) in enumerate(rows):
+                if h:
+                    scale_hints[i, : len(h)] = torch.tensor(h, dtype=torch.float32)
+        row_tags: torch.Tensor | None = None
+        if self._use_row_tags:
+            tags = torch.tensor([tag for _, tag, _ in rows], dtype=torch.long)
+            if (tags != _NO_TAG).any():
+                row_tags = tags
         return Chronos3TextInputs(
             embeds=embeds,
             mask=mask,
             scale_hints=scale_hints,
-            row_tags=tags if (tags != _NO_TAG).any() else None,
+            row_tags=row_tags,
         )
 
     def _embed(self, texts: list[tuple[str, str]]) -> list[torch.Tensor]:
@@ -265,6 +277,8 @@ class Chronos3TextEncoder:
         instruction, through the closing special token: the mean over the anchor sentence (up to the first "."),
         then segment means of the rest, ``max_series_tokens`` (pooling "series") or ``max_position_row_tokens``
         ("marker") in all."""
+        if not texts:
+            return []
         tokenizer, model = self._load()
         instruction = self.spec.instruction
         caps = {"series": self.spec.max_series_tokens, "marker": self.spec.max_position_row_tokens}
