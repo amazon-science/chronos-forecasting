@@ -2,15 +2,7 @@
 
 # Chronos: Pretrained Models for Time Series Forecasting
 
-[![docs](https://img.shields.io/badge/Docs-latest-4051B5)](https://amazon-science.github.io/chronos-forecasting/latest/)
-[![preprint](https://img.shields.io/static/v1?label=Chronos-Paper&message=2403.07815&color=B31B1B&logo=arXiv)](https://arxiv.org/abs/2403.07815)
-[![preprint](https://img.shields.io/static/v1?label=Chronos-2-Report&message=2510.15821&color=B31B1B&logo=arXiv)](https://arxiv.org/abs/2510.15821)
-[![huggingface](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Datasets-FFD21E)](https://huggingface.co/datasets/autogluon/chronos_datasets)
-[![huggingface](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Models-FFD21E)](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444)
-[![fev](https://img.shields.io/static/v1?label=fev&message=Benchmark&color=B31B1B&logo=github)](https://github.com/autogluon/fev)
-[![faq](https://img.shields.io/badge/FAQ-Questions%3F-blue)](https://github.com/amazon-science/chronos-forecasting/issues?q=is%3Aissue+label%3AFAQ)
-
-**[Documentation](https://amazon-science.github.io/chronos-forecasting/latest/)** · **[Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/quickstart/)** · **[Forecasting with text](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/forecasting-with-text/)** · **[Deploy to AWS](https://amazon-science.github.io/chronos-forecasting/latest/chronos-2/deploy-to-aws/)** · **[Models](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444)**
+📚 [Documentation](https://amazon-science.github.io/chronos-forecasting/latest/) · 🤗 [Models](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444) · 🤗 [Datasets](https://huggingface.co/datasets/autogluon/chronos_datasets) · 📄 [Chronos paper](https://arxiv.org/abs/2403.07815) · 📄 [Chronos-2 report](https://arxiv.org/abs/2510.15821) · ❓ [FAQ](https://github.com/amazon-science/chronos-forecasting/issues?q=is%3Aissue+label%3AFAQ)
 
 </div>
 
