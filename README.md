@@ -2,7 +2,7 @@
 
 # Chronos: Pretrained Models for Time Series Forecasting
 
-📚 [Documentation](https://amazon-science.github.io/chronos-forecasting/latest/) · 🤗 [Models](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444) · 🤗 [Datasets](https://huggingface.co/datasets/autogluon/chronos_datasets) · 📄 [Chronos paper](https://arxiv.org/abs/2403.07815) · 📄 [Chronos-2 report](https://arxiv.org/abs/2510.15821) · ❓ [FAQ](https://github.com/amazon-science/chronos-forecasting/issues?q=is%3Aissue+label%3AFAQ)
+📚 [Documentation](https://amazon-science.github.io/chronos-forecasting/latest/) · 🤗 [Models](https://huggingface.co/collections/amazon/chronos-3-models) · 📘 [Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/quickstart/) · 📰 [Blog](https://www.amazon.science/blog/introducing-chronos-3-steering-forecasts-with-natural-language)
 
 </div>
 
@@ -129,7 +129,7 @@ See [Forecasting with text](https://amazon-science.github.io/chronos-forecasting
 
 ## 📝 Citation
 
-If you find Chronos models useful for your research, please consider citing the associated papers:
+If you find Chronos models useful for your research, please consider citing the [Chronos paper](https://arxiv.org/abs/2403.07815) and the [Chronos-2 report](https://arxiv.org/abs/2510.15821):
 
 <details>
 <summary><b>BibTeX</b></summary>
