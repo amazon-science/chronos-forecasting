@@ -22,6 +22,7 @@ plugins:
   - mkdocs-jupyter:
       execute: false
       include_source: true
+      ignore_h1_titles: true  # use nav titles instead of notebook headings
   - mkdocstrings:
       handlers:
         python:

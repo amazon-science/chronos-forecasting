@@ -2,20 +2,22 @@
 
 # Chronos: Pretrained Models for Time Series Forecasting
 
+[![docs](https://img.shields.io/badge/Docs-latest-4051B5)](https://amazon-science.github.io/chronos-forecasting/latest/)
 [![preprint](https://img.shields.io/static/v1?label=Chronos-Paper&message=2403.07815&color=B31B1B&logo=arXiv)](https://arxiv.org/abs/2403.07815)
 [![preprint](https://img.shields.io/static/v1?label=Chronos-2-Report&message=2510.15821&color=B31B1B&logo=arXiv)](https://arxiv.org/abs/2510.15821)
 [![huggingface](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Datasets-FFD21E)](https://huggingface.co/datasets/autogluon/chronos_datasets)
 [![huggingface](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Models-FFD21E)](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444)
 [![fev](https://img.shields.io/static/v1?label=fev&message=Benchmark&color=B31B1B&logo=github)](https://github.com/autogluon/fev)
 [![faq](https://img.shields.io/badge/FAQ-Questions%3F-blue)](https://github.com/amazon-science/chronos-forecasting/issues?q=is%3Aissue+label%3AFAQ)
-[![License: MIT](https://img.shields.io/badge/License-Apache--2.0-green.svg)](https://opensource.org/licenses/Apache-2.0)
+
+**[Documentation](https://amazon-science.github.io/chronos-forecasting/latest/)** · **[Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/quickstart/)** · **[Forecasting with text](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/forecasting-with-text/)** · **[Deploy to AWS](https://amazon-science.github.io/chronos-forecasting/latest/chronos-2/deploy-to-aws/)** · **[Models](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444)**
 
 </div>
 
 
 ## 🚀 News
-- **6 Dec 2026**: 🚀 [Chronos-3](https://huggingface.co/amazon/chronos-3-base) released. Beyond support for univariate, multivariate, and covariate-informed forecasting tasks, it can also be _steered with text_. Chronos-3 achieves state-of-the-art performance on fev-bench, GIFT-Eval and TIME. Check out [this notebook](notebooks/chronos-3-quickstart.ipynb) to get started with Chronos-3.
-- **20 Oct 2025**: 🚀 [Chronos-2](https://huggingface.co/amazon/chronos-2) released. It offers _zero-shot_ support for univariate, multivariate, and covariate-informed forecasting tasks. Chronos-2 achieves the best performance on fev-bench, GIFT-Eval and Chronos Benchmark II amongst pretrained models. Check out [this notebook](notebooks/chronos-2-quickstart.ipynb) to get started with Chronos-2.
+- **6 Dec 2026**: 🚀 [Chronos-3](https://huggingface.co/amazon/chronos-3-base) released. Beyond support for univariate, multivariate, and covariate-informed forecasting tasks, it can also be _steered with text_. Chronos-3 achieves state-of-the-art performance on fev-bench, GIFT-Eval and TIME. See the [Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/quickstart/) to get started.
+- **20 Oct 2025**: 🚀 [Chronos-2](https://huggingface.co/amazon/chronos-2) released. It offers _zero-shot_ support for univariate, multivariate, and covariate-informed forecasting tasks. Chronos-2 achieves the best performance on fev-bench, GIFT-Eval and Chronos Benchmark II amongst pretrained models. See the [Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-2/quickstart/) to get started.
 - **12 Dec 2024**: 📊 We released [`fev`](https://github.com/autogluon/fev), a lightweight package for benchmarking time series forecasting models based on the [Hugging Face `datasets`](https://huggingface.co/docs/datasets/en/index) library.
 - **26 Nov 2024**: ⚡️ Chronos-Bolt models released [on Hugging Face](https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444). Chronos-Bolt models are more accurate (5% lower error), up to 250x faster and 20x more memory efficient than the original Chronos models of the same size!
 - **13 Mar 2024**: 🚀 Chronos [paper](https://arxiv.org/abs/2403.07815) and inference code released.
@@ -114,7 +116,7 @@ Chronos-3 can also directly forecast the sum, maximum, or minimum of a series ov
 peak_df = pipeline.predict_df(context_df, future_df=future_df, prediction_length=24, id_column="id", aggregation="max")
 ```
 
-For a full walkthrough, see the [quick-start notebook](notebooks/chronos-3-quickstart.ipynb).
+For a full walkthrough, see the [Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/quickstart/).
 
 ### Forecasting with text
 
@@ -131,7 +133,7 @@ forecast_texts = translator.translate_df(context_df, text, prediction_length=576
 pred_df = pipeline.predict_df(context_df, text=forecast_texts, prediction_length=576)
 ```
 
-See the [text notebook](notebooks/chronos-3-text.ipynb) for how it works.
+See [Forecasting with text](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/forecasting-with-text/) for how it works.
 
 ## 📝 Citation
 
