@@ -86,3 +86,12 @@ def test_weighted_quantile_symmetric_samples():
 
     assert torch.allclose(output[6], torch.tensor(0.0), atol=1e-6)
     assert torch.allclose(output, -output.flip(0), atol=1e-5)
+
+
+@pytest.mark.parametrize("dtype, weight", [(torch.float16, 30000.0), (torch.float32, 2e38), (torch.float64, 1e308)])
+def test_weighted_quantile_large_finite_weights(dtype, weight):
+    samples = torch.tensor([[1.0, 2.0, 3.0], [30.0, 10.0, 20.0]])
+    weights = torch.full((3,), weight, dtype=dtype)
+    # Each weight is finite, but their sum overflows in the input dtype.
+    output = weighted_quantile([0.5], weights, samples)
+    torch.testing.assert_close(output, torch.tensor([[2.0], [20.0]]))

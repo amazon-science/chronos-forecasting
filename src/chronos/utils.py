@@ -190,7 +190,9 @@ def weighted_quantile(
     samples = samples.reshape(-1, num_samples)
     batch_size = samples.shape[0]
 
-    # Normalize and expand weights
+    # Rescale before summing so finite weights cannot overflow the normalizer.
+    sample_weights = sample_weights.to(torch.promote_types(sample_weights.dtype, torch.float32))
+    sample_weights = sample_weights / sample_weights.max()
     sample_weights = sample_weights / sample_weights.sum(dim=-1, keepdim=True)
     sample_weights = sample_weights.expand(batch_size, -1).contiguous()
 
