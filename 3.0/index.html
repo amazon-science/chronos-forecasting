@@ -317,17 +317,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#documentation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Documentation
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -410,7 +399,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started with Chronos-3
+    Quickstart
   
 
     
@@ -438,7 +427,7 @@
   <span class="md-ellipsis">
     
   
-    Forecasting with Text in Chronos-3
+    Forecasting with text
   
 
     
@@ -591,8 +580,6 @@
       
         
       
-        
-      
     
     
     
@@ -652,35 +639,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started with Chronos-2
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="chronos-2/deploy-to-aws/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Deploy Chronos-2 to AWS with Amazon SageMaker
+    Quickstart
   
 
     
@@ -715,10 +674,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
         
           
-          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
             
   
   
@@ -736,8 +695,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -778,6 +737,97 @@
           </ul>
         </nav>
       
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deploy
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Deploy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="deploy/sagemaker-jumpstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SageMaker JumpStart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -838,17 +888,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#documentation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Documentation
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -870,30 +909,40 @@
 
 
 <h1 id="chronos-pretrained-models-for-time-series-forecasting">Chronos: Pretrained Models for Time Series Forecasting</h1>
-<p>Chronos is a family of pretrained time series forecasting models. <strong>Chronos-3</strong> adds text-conditioned forecasting
-on top of the zero-shot univariate, multivariate and covariate-informed forecasting of <strong>Chronos-2</strong>.</p>
+<p>Chronos is a family of pretrained time series forecasting models. <strong>Chronos-3</strong>, our latest model, supports zero-shot
+univariate, multivariate, and covariate-informed forecasting, and its forecasts can optionally be steered with text.</p>
 <h2 id="installation">Installation</h2>
-<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>chronos-forecasting
-<span class="c1"># with text conditioning via Amazon Bedrock</span>
-pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'chronos-forecasting[text]'</span>
+<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"chronos-forecasting&gt;=3.0"</span>
+<span class="c1"># with forecasting with text via Amazon Bedrock</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"chronos-forecasting[text]&gt;=3.0"</span>
 </code></pre></div>
 <h2 id="quickstart">Quickstart</h2>
-<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">chronos</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseChronosPipeline</span>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>  <span class="c1"># requires: pip install 'pandas[pyarrow]'</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">chronos</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chronos3Pipeline</span>
 
-<span class="n">pipeline</span> <span class="o">=</span> <span class="n">BaseChronosPipeline</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">"amazon/chronos-2"</span><span class="p">,</span> <span class="n">device_map</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
-<span class="n">context_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="s2">"https://autogluon.s3.amazonaws.com/datasets/timeseries/m4_hourly/train.csv"</span><span class="p">)</span>
-<span class="n">pred_df</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">predict_df</span><span class="p">(</span><span class="n">context_df</span><span class="p">,</span> <span class="n">prediction_length</span><span class="o">=</span><span class="mi">24</span><span class="p">)</span>
+<span class="n">pipeline</span> <span class="o">=</span> <span class="n">Chronos3Pipeline</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">"amazon/chronos-3-base"</span><span class="p">,</span> <span class="n">device_map</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">)</span>
+
+<span class="c1"># Load historical target values and past values of covariates</span>
+<span class="n">context_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="s2">"https://autogluon.s3.amazonaws.com/datasets/timeseries/electricity_price/train.parquet"</span><span class="p">)</span>
+
+<span class="c1"># (Optional) Load future values of covariates</span>
+<span class="n">test_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="s2">"https://autogluon.s3.amazonaws.com/datasets/timeseries/electricity_price/test.parquet"</span><span class="p">)</span>
+<span class="n">future_df</span> <span class="o">=</span> <span class="n">test_df</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="s2">"target"</span><span class="p">)</span>
+
+<span class="c1"># Generate predictions with covariates</span>
+<span class="n">pred_df</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">predict_df</span><span class="p">(</span>
+    <span class="n">context_df</span><span class="p">,</span>
+    <span class="n">future_df</span><span class="o">=</span><span class="n">future_df</span><span class="p">,</span>
+    <span class="n">prediction_length</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span>  <span class="c1"># Number of steps to forecast</span>
+    <span class="n">quantile_levels</span><span class="o">=</span><span class="p">[</span><span class="mf">0.001</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">,</span> <span class="mf">0.999</span><span class="p">],</span>  <span class="c1"># Quantiles for probabilistic forecast</span>
+    <span class="n">id_column</span><span class="o">=</span><span class="s2">"id"</span><span class="p">,</span>  <span class="c1"># Column identifying different time series</span>
+    <span class="n">timestamp_column</span><span class="o">=</span><span class="s2">"timestamp"</span><span class="p">,</span>  <span class="c1"># Column with datetime information</span>
+    <span class="n">target</span><span class="o">=</span><span class="s2">"target"</span><span class="p">,</span>  <span class="c1"># Column(s) with time series values to predict</span>
+<span class="p">)</span>
 </code></pre></div>
-<h2 id="documentation">Documentation</h2>
-<ul>
-<li><strong>Chronos-3</strong>: <a href="chronos-3/quickstart/">Quickstart</a> ·
-  <a href="chronos-3/forecasting-with-text/">Forecasting with text</a> ·
-  API reference (<a href="chronos-3/api-pipeline/">Chronos3Pipeline</a>, <a href="chronos-3/api-text/">Text translation</a>)</li>
-<li><strong>Chronos-2</strong>: <a href="chronos-2/quickstart/">Quickstart</a> ·
-  <a href="chronos-2/deploy-to-aws/">Deploy to AWS</a> ·
-  API reference (<a href="chronos-2/api-pipeline/">Chronos2Pipeline</a>)</li>
-</ul>
+<p>For a full walkthrough, see the <a href="chronos-3/quickstart/">Quickstart</a>. To deploy Chronos-3 to a SageMaker endpoint,
+see <a href="deploy/sagemaker-jumpstart/">SageMaker JumpStart</a>. Older models (Chronos-2, Chronos-Bolt, and
+Chronos) are listed in the <a href="https://github.com/amazon-science/chronos-forecasting#available-models">GitHub README</a>.</p>
 
 
 

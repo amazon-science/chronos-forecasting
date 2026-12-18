@@ -13,8 +13,10 @@
         <link rel="canonical" href="https://amazon-science.github.io/chronos-forecasting/3.0/chronos-2/api-pipeline/">
       
       
-        <link rel="prev" href="../deploy-to-aws/">
+        <link rel="prev" href="../quickstart/">
       
+      
+        <link rel="next" href="../../deploy/sagemaker-jumpstart/">
       
       
         
@@ -330,7 +332,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started with Chronos-3
+    Quickstart
   
 
     
@@ -358,7 +360,7 @@
   <span class="md-ellipsis">
     
   
-    Forecasting with Text in Chronos-3
+    Forecasting with text
   
 
     
@@ -513,8 +515,6 @@
       
         
       
-        
-      
     
     
     
@@ -574,35 +574,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started with Chronos-2
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../deploy-to-aws/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Deploy Chronos-2 to AWS with Amazon SageMaker
+    Quickstart
   
 
     
@@ -639,10 +611,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" checked>
         
           
-          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
             
   
   
@@ -660,8 +632,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_3_3">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -865,6 +837,97 @@
           </ul>
         </nav>
       
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deploy
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Deploy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deploy/sagemaker-jumpstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SageMaker JumpStart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1630,7 +1693,8 @@ For optimal results, consider using a batch size around 100 (as used in the Chro
             <td>
               <div class="doc-md-description">
                 <p>The model's predictions, one tensor per target time series (univariate or multivariate) in <code>inputs</code>, of
-shape (n_variates, n_quantiles, prediction_length).</p>
+shape (n_variates, n_quantiles, prediction_length). The quantiles are sorted along the quantile axis,
+so they are non-decreasing in the quantile level.</p>
               </div>
             </td>
           </tr>
