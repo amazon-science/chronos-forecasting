@@ -55,9 +55,10 @@ nav:
       - Text translation: chronos-3/api-text.md
   - Chronos-2:
     - Quickstart: chronos-2/quickstart.ipynb
-    - Deploy to AWS: chronos-2/deploy-to-aws.ipynb
     - API reference:
       - Chronos2Pipeline: chronos-2/api-pipeline.md
+  - Deploy:
+    - SageMaker JumpStart: deploy/sagemaker-jumpstart.ipynb
 
 markdown_extensions:
   - admonition
