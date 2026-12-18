@@ -2,10 +2,6 @@
 
 # Chronos: Pretrained Models for Time Series Forecasting
 
-[![PyPI](https://img.shields.io/pypi/v/chronos-forecasting)](https://pypi.org/project/chronos-forecasting/)
-[![Downloads](https://static.pepy.tech/badge/chronos-forecasting/month)](https://pepy.tech/projects/chronos-forecasting)
-[![License](https://img.shields.io/github/license/amazon-science/chronos-forecasting)](LICENSE)
-
 📚 [Documentation](https://amazon-science.github.io/chronos-forecasting/latest/) · 🤗 [Models](https://huggingface.co/collections/amazon/chronos-3-models) · 📘 [Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/quickstart/) · 📰 [Blog](https://www.amazon.science/blog/introducing-chronos-3-steering-forecasts-with-natural-language)
 
 </div>
