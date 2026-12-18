@@ -2,12 +2,13 @@
 
 # Chronos: Pretrained Models for Time Series Forecasting
 
-📚 [Documentation](https://amazon-science.github.io/chronos-forecasting/latest/) · 🤗 [Models](https://huggingface.co/collections/amazon/chronos-3-models) · 📘 [Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/quickstart/) · 📰 [Blog](https://www.amazon.science/blog/introducing-chronos-3-steering-forecasts-with-natural-language)
+📚 [Documentation](https://amazon-science.github.io/chronos-forecasting/latest/) · 🤗 [Models](https://huggingface.co/collections/amazon/chronos-3-models) · 📘 [Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/quickstart/) · 📰 [Blog](https://www.amazon.science/blog/introducing-chronos-3-steering-forecasts-with-natural-language) · 🚀 [Deploy to AWS](https://amazon-science.github.io/chronos-forecasting/latest/deploy/sagemaker-jumpstart/)
 
 </div>
 
 
 ## 🚀 News
+- **18 Dec 2026**: ☁️ Chronos-3 is available on [Amazon SageMaker JumpStart](https://amazon-science.github.io/chronos-forecasting/latest/deploy/sagemaker-jumpstart/). Deploy any Chronos-3 size to a SageMaker endpoint in a few lines of code.
 - **6 Dec 2026**: 🚀 [Chronos-3](https://huggingface.co/amazon/chronos-3-base) released. Beyond support for univariate, multivariate, and covariate-informed forecasting tasks, it can also be _steered with text_. Chronos-3 achieves state-of-the-art performance on fev-bench, GIFT-Eval and TIME. See the [Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/quickstart/) to get started.
 - **20 Oct 2025**: 🚀 [Chronos-2](https://huggingface.co/amazon/chronos-2) released. It offers _zero-shot_ support for univariate, multivariate, and covariate-informed forecasting tasks. Chronos-2 achieves the best performance on fev-bench, GIFT-Eval and Chronos Benchmark II amongst pretrained models. See the [Quickstart](https://amazon-science.github.io/chronos-forecasting/latest/chronos-2/quickstart/) to get started.
 - **12 Dec 2024**: 📊 We released [`fev`](https://github.com/autogluon/fev), a lightweight package for benchmarking time series forecasting models based on the [Hugging Face `datasets`](https://huggingface.co/docs/datasets/en/index) library.
@@ -126,6 +127,22 @@ pred_df = pipeline.predict_df(context_df, text=forecast_texts, prediction_length
 ```
 
 See [Forecasting with text](https://amazon-science.github.io/chronos-forecasting/latest/chronos-3/forecasting-with-text/) for how it works.
+
+### Deploying to AWS
+
+Chronos-3 is available on [Amazon SageMaker JumpStart](https://docs.aws.amazon.com/sagemaker/latest/dg/studio-jumpstart.html) in all 5 sizes, with model IDs `amazon-forecasting-chronos-3-{tiny,mini,small,base,large}`. To deploy a real-time endpoint:
+
+```python
+from sagemaker.jumpstart.model import JumpStartModel  # requires: pip install "sagemaker<3"
+
+model = JumpStartModel(model_id="amazon-forecasting-chronos-3-base", instance_type="ml.g5.xlarge")
+predictor = model.deploy()
+
+payload = {"inputs": [{"target": [0.0, 4.0, 5.0, 1.5, -3.0, -5.0, -3.0, 1.5, 5.0, 4.0]}], "parameters": {"prediction_length": 5}}
+response = predictor.predict(payload)
+```
+
+See [Deploy to AWS](https://amazon-science.github.io/chronos-forecasting/latest/deploy/sagemaker-jumpstart/) for CPU instances, serverless endpoints, batch transform, and the full endpoint API.
 
 ## 📝 Citation
 

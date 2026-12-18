@@ -38,5 +38,6 @@ pred_df = pipeline.predict_df(
 )
 ```
 
-For a full walkthrough, see the [Quickstart](chronos-3/quickstart.ipynb). Older models (Chronos-2, Chronos-Bolt, and
+For a full walkthrough, see the [Quickstart](chronos-3/quickstart.ipynb). To deploy Chronos-3 to a SageMaker endpoint,
+see [SageMaker JumpStart](deploy/sagemaker-jumpstart.ipynb). Older models (Chronos-2, Chronos-Bolt, and
 Chronos) are listed in the [GitHub README](https://github.com/amazon-science/chronos-forecasting#available-models).
