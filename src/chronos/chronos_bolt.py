@@ -255,6 +255,8 @@ class ChronosBoltModelForForecasting(T5PreTrainedModel):
     def encode(
         self, context: torch.Tensor, mask: Optional[torch.Tensor] = None
     ) -> Tuple[torch.Tensor, Tuple[torch.Tensor, torch.Tensor], torch.Tensor, torch.Tensor]:
+        if mask is not None:  # masked steps must not move the instance norm
+            context = torch.where(mask > 0, context, torch.nan)
         mask = mask.to(context.dtype) if mask is not None else torch.isnan(context).logical_not().to(context.dtype)
 
         batch_size, _ = context.shape
