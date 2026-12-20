@@ -53,6 +53,16 @@ def test_from_tensor_raises_for_wrong_ndim():
         from_tensor(data, prediction_length=5)
 
 
+def test_from_tensor_accepts_negative_stride_numpy_array():
+    data = np.arange(16, dtype=np.float32).reshape(2, 1, 8)[:, :, ::-1]
+
+    out = from_tensor(data, prediction_length=4)
+
+    assert len(out) == 2
+    for i, prepared in enumerate(out):
+        np.testing.assert_array_equal(prepared["context"].numpy(), data[i])
+
+
 # Tests for from_list_of_tensors
 
 
@@ -79,6 +89,27 @@ def test_from_list_of_tensors_raises_for_3d_element():
     data = [torch.rand(1, 2, 10)]
     with pytest.raises(ValueError, match="Each element should be 1-d or 2-d"):
         from_list_of_tensors(data, prediction_length=5)
+
+
+def test_from_list_of_tensors_raises_for_0d_element():
+    with pytest.raises(ValueError, match="Each element should be 1-d or 2-d"):
+        from_list_of_tensors([torch.tensor(1.0)], prediction_length=5)
+    with pytest.raises(ValueError, match="Each element should be 1-d or 2-d"):
+        from_list_of_tensors([np.array(1.0, dtype=np.float32)], prediction_length=5)
+
+
+def test_from_list_of_tensors_handles_negative_stride_numpy_and_zero_length_2d():
+    reversed_1d = np.arange(8, dtype=np.float32)[::-1]
+    reversed_2d = np.arange(16, dtype=np.float32).reshape(2, 8)[:, ::-1]
+    empty_2d = torch.empty(2, 0, dtype=torch.float32)
+
+    out = from_list_of_tensors([reversed_1d, reversed_2d, empty_2d], prediction_length=4)
+
+    assert len(out) == 3
+    np.testing.assert_array_equal(out[0]["context"].numpy(), reversed_1d[None, :])
+    np.testing.assert_array_equal(out[1]["context"].numpy(), reversed_2d)
+    assert out[2]["context"].shape == (2, 0)
+    assert out[2]["n_targets"] == 2
 
 
 # Tests for from_list_of_dicts
@@ -206,6 +237,12 @@ def test_from_list_of_dicts_raises_when_future_keys_not_subset_of_past():
 
 def test_from_list_of_dicts_raises_when_target_too_many_dims():
     data = [{"target": np.random.randn(1, 2, 10).astype(np.float32)}]
+    with pytest.raises(ValueError, match="Target must be 1-d or 2-d"):
+        from_list_of_dicts(data, prediction_length=5)
+
+
+def test_from_list_of_dicts_raises_for_0d_target():
+    data = [{"target": np.array(1.0, dtype=np.float32)}]
     with pytest.raises(ValueError, match="Target must be 1-d or 2-d"):
         from_list_of_dicts(data, prediction_length=5)
 

@@ -97,6 +97,8 @@ def from_tensor(
     list[PreparedInput], one per series
     """
     if isinstance(data, np.ndarray):
+        if any(s < 0 for s in data.strides):
+            data = data.copy()
         data = torch.from_numpy(data)
     if data.ndim != 3:
         raise ValueError(
@@ -143,13 +145,15 @@ def from_list_of_tensors(
     results: list[PreparedInput] = []
     for idx, item in enumerate(data):
         if isinstance(item, np.ndarray):
+            if any(s < 0 for s in item.strides):
+                item = item.copy()
             item = torch.from_numpy(item)
-        if item.ndim > 2:
+        if item.ndim not in (1, 2):
             raise ValueError(
                 f"Each element should be 1-d or 2-d, with shape (history_length,) or "
                 f"(n_variates, history_length). Found element at index {idx} with shape {tuple(item.shape)}."
             )
-        context = item.view(-1, item.shape[-1]).to(dtype=torch.float32)
+        context = (item.unsqueeze(0) if item.ndim == 1 else item).to(dtype=torch.float32)
         n_targets = context.shape[0]
         results.append(
             PreparedInput(
@@ -564,7 +568,7 @@ def _validate_list_of_dicts(
             raise ValueError(f"Element at index {idx} does not contain the required key 'target'")
 
         target = np.asarray(d["target"])
-        if target.ndim > 2:
+        if target.ndim not in (1, 2):
             raise ValueError(
                 f"Target must be 1-d or 2-d (got shape {tuple(target.shape)} at index {idx}). "
                 f"When the input is a list of dicts, the `target` should either be 1-d with shape "
