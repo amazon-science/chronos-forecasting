@@ -352,6 +352,8 @@ class Chronos2Pipeline(BaseChronosPipeline):
             trainer.pop_callback(PrinterCallback)
 
         trainer.train()
+        # Trainer leaves the model in training mode unless it evaluated last; switch dropout off for inference
+        model.eval()
 
         # update context_length and max_output_patches, if the model was fine-tuned with larger values
         model.chronos_config.context_length = max(model.chronos_config.context_length, context_length)

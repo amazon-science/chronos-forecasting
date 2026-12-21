@@ -855,6 +855,8 @@ def test_when_input_is_valid_then_pipeline_can_be_finetuned(
         min_past=1,
         batch_size=32,
         finetune_mode=finetune_mode,
+        # LoRA starts as a no-op, so the default 1e-6 moves the outputs by less than allclose can see
+        learning_rate=1e-3,
     )
     # Get outputs from fine-tuned pipeline
     ft_outputs = ft_pipeline.predict(inputs, prediction_length=prediction_length)
@@ -991,6 +993,33 @@ def test_pipeline_can_be_finetuned_with_empty_future_covariates(
         assert torch.allclose(orig_out_before, orig_out_after)
         assert not torch.allclose(orig_out_before, finetuned_out)
         assert not torch.isnan(finetuned_out).any()
+
+
+@pytest.mark.parametrize("finetune_mode", ["full", "lora"])
+@pytest.mark.parametrize("with_validation", [False, True])
+def test_finetuned_pipeline_is_in_eval_mode(pipeline, tmp_path, finetune_mode, with_validation):
+    inputs = torch.rand(4, 1, 64)
+    ft_pipeline = pipeline.fit(
+        inputs,
+        prediction_length=16,
+        validation_inputs=inputs if with_validation else None,
+        finetune_mode=finetune_mode,
+        num_steps=5,
+        batch_size=32,
+        output_dir=tmp_path,
+    )
+
+    # dropout must be off, so forecasts are deterministic and match the saved checkpoint
+    assert not ft_pipeline.model.training
+    first = ft_pipeline.predict(inputs, prediction_length=16)
+    second = ft_pipeline.predict(inputs, prediction_length=16)
+    for a, b in zip(first, second):
+        assert torch.equal(a, b)
+
+    if finetune_mode == "full":
+        reloaded = BaseChronosPipeline.from_pretrained(tmp_path / "finetuned-ckpt", device_map="cpu")
+        for a, b in zip(first, reloaded.predict(inputs, prediction_length=16)):
+            torch.testing.assert_close(a, b)
 
 
 @pytest.mark.parametrize(
