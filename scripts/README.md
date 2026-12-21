@@ -122,16 +122,16 @@ Follow these steps to compute the WQL and MASE values for the in-domain and zero
     ```sh
     # In-domain evaluation
     # Results will be saved in: evaluation/results/chronos-t5-small-in-domain.csv
-    python evaluation/evaluate.py evaluation/configs/in-domain.yaml evaluation/results/chronos-t5-small-in-domain.csv \
-        --chronos-model-id "amazon/chronos-t5-small" \
+    python evaluation/evaluate.py chronos evaluation/configs/in-domain.yaml evaluation/results/chronos-t5-small-in-domain.csv \
+        --model-id "amazon/chronos-t5-small" \
         --batch-size=32 \
         --device=cuda:0 \
         --num-samples 20
 
     # Zero-shot evaluation
     # Results will be saved in: evaluation/results/chronos-t5-small-zero-shot.csv
-    python evaluation/evaluate.py evaluation/configs/zero-shot.yaml evaluation/results/chronos-t5-small-zero-shot.csv \
-        --chronos-model-id "amazon/chronos-t5-small" \
+    python evaluation/evaluate.py chronos evaluation/configs/zero-shot.yaml evaluation/results/chronos-t5-small-zero-shot.csv \
+        --model-id "amazon/chronos-t5-small" \
         --batch-size=32 \
         --device=cuda:0 \
         --num-samples 20
