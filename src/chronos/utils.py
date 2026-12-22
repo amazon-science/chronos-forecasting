@@ -140,7 +140,9 @@ def weighted_quantile(
     """
     Computes quantiles from a distribution specified by `samples` and their corresponding probability mass
     `sample_weights`. `samples` are first sorted along the last axis and an empirical cumulative distribution
-    function (CDF) is constructed. Specific `query_quantile_levels` are then interpolated using this CDF.
+    function (CDF) is constructed by placing each sample at the midpoint of its cumulative probability mass.
+    Specific `query_quantile_levels` are then linearly interpolated using this CDF; levels below the first or
+    above the last midpoint are clamped to the smallest or largest sample, respectively.
 
     Parameters
     ----------
@@ -196,8 +198,9 @@ def weighted_quantile(
     sorted_samples, sort_indices = torch.sort(samples, dim=-1)
     sorted_weights = torch.gather(sample_weights, dim=-1, index=sort_indices)
 
-    # Compute cumulative weights
-    cumul_weights = torch.cumsum(sorted_weights, dim=-1)
+    # Place each sample at the midpoint of its probability mass, so that equally weighted
+    # samples and symmetric inputs give unbiased and symmetric quantiles
+    cumul_weights = torch.cumsum(sorted_weights, dim=-1) - sorted_weights / 2
     cumul_weights = torch.clamp(cumul_weights, min=0.0, max=1.0)
 
     # Get interpolated quantiles

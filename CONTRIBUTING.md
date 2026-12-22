@@ -40,6 +40,17 @@ GitHub provides additional document on [forking a repository](https://help.githu
 [creating a pull request](https://help.github.com/articles/creating-a-pull-request/).
 
 
+## Releasing (maintainers)
+
+The package version comes from git tags, so no version bumps are needed.
+
+1. Make sure CI on `main` is green.
+2. Create a GitHub release with a new tag `vX.Y.Z` (or `vX.Y.ZrcN`, marked as a pre-release) and
+   generated release notes. Publishing it uploads the package to PyPI. A PyPI version can't be
+   re-uploaded, so if a release is broken, yank it and release the next patch.
+3. For final releases, deploy the docs (see [docs/README.md](docs/README.md#deploy-manually)).
+
+
 ## Finding contributions to work on
 Looking at the existing issues is a great way to find something to contribute on. As our projects, by default, use the default GitHub issue labels (enhancement/bug/duplicate/help wanted/invalid/question/wontfix), looking at any 'help wanted' issues is a great place to start.
 

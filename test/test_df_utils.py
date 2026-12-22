@@ -102,6 +102,46 @@ def test_make_future_df_infers_freq_when_not_provided():
         assert pd.tseries.frequencies.to_offset(pd.infer_freq(series_future)) == pd.tseries.frequencies.to_offset("D")
 
 
+@pytest.mark.parametrize("freq", ["D", "2D", "24h"])
+def test_make_future_df_generates_timezone_aware_timestamps_across_dst(freq):
+    timezone = "America/New_York"
+    cutoffs = pd.DatetimeIndex(["2026-03-07", "2026-10-31"], tz=timezone)
+    df = pd.DataFrame({"item_id": ["spring", "fall"], "timestamp": cutoffs})
+
+    future = make_future_df(df, prediction_length=3, freq=freq)
+
+    expected = pd.date_range(cutoffs[0], periods=4, freq=freq)[1:].append(
+        pd.date_range(cutoffs[1], periods=4, freq=freq)[1:]
+    )
+    assert future["item_id"].tolist() == ["spring"] * 3 + ["fall"] * 3
+    pd.testing.assert_index_equal(pd.DatetimeIndex(future["timestamp"]), expected.rename("timestamp"))
+
+
+@pytest.mark.parametrize(
+    "timezone, last_ts, freq, expected",
+    [
+        # midnight skipped when DST starts: shift forward to the first valid time
+        ("America/Santiago", "2026-09-05", "D", ["2026-09-06 01:00-03:00", "2026-09-07 00:00-03:00"]),
+        ("America/Santiago", "2026-08-30", "W-SUN", ["2026-09-06 01:00-03:00", "2026-09-13 00:00-03:00"]),
+        ("Atlantic/Azores", "2026-03-22", "W-SUN", ["2026-03-29 01:00+00:00", "2026-04-05 00:00+00:00"]),
+        # midnight repeated when DST ends: resolve to standard time
+        ("Atlantic/Azores", "2026-10-24", "D", ["2026-10-25 00:00-01:00", "2026-10-26 00:00-01:00"]),
+        ("Atlantic/Azores", "2026-10-18", "W-SUN", ["2026-10-25 00:00-01:00", "2026-11-01 00:00-01:00"]),
+        ("America/New_York", "2026-03-07 02:30", "D", ["2026-03-08 03:00-04:00", "2026-03-09 02:30-04:00"]),
+        ("America/New_York", "2026-10-31 01:30", "D", ["2026-11-01 01:30-05:00", "2026-11-02 01:30-05:00"]),
+        # month starts keep local midnight across the DST change
+        ("America/Santiago", "2026-08-01", "MS", ["2026-09-01 00:00-04:00", "2026-10-01 00:00-03:00"]),
+    ],
+)
+def test_make_future_df_resolves_nonexistent_and_ambiguous_calendar_timestamps(timezone, last_ts, freq, expected):
+    df = pd.DataFrame({"item_id": ["A"], "timestamp": pd.DatetimeIndex([last_ts], tz=timezone)})
+
+    future = make_future_df(df, prediction_length=2, freq=freq)
+
+    expected_index = pd.DatetimeIndex([pd.Timestamp(ts).tz_convert(timezone) for ts in expected], name="timestamp")
+    pd.testing.assert_index_equal(pd.DatetimeIndex(future["timestamp"]), expected_index)
+
+
 # Tests for get_series_lengths and categorical item ids
 
 
@@ -136,6 +176,12 @@ def test_get_series_lengths_follows_row_order(to_ids):
     df = normalize_df(_create_df_with_different_end_times())
     df["item_id"] = to_ids(df["item_id"])
     assert get_series_lengths(df) == [10, 15]
+
+
+@pytest.mark.parametrize("dtype", [object, "string[python]", "string[pyarrow]", "category"])
+def test_get_series_lengths_counts_ids_of_an_ungrouped_df(dtype):
+    df = pd.DataFrame({"item_id": pd.Series(["B", "A", "A", "B", "C", "B"], dtype=dtype)})
+    assert get_series_lengths(df) == [3, 2, 1]
 
 
 def test_infer_freq_and_make_future_df_handle_categorical_ids():
@@ -174,6 +220,22 @@ def test_normalize_df_coerces_string_timestamps_to_datetime():
     df = pd.DataFrame({"item_id": ["A", "A"], "timestamp": ["2023-01-01", "2023-01-02"], "target": [1.0, 2.0]})
     out = normalize_df(df)
     assert pd.api.types.is_datetime64_any_dtype(out["timestamp"])
+
+
+def test_normalize_df_handles_tz_aware_timestamps():
+    df = pd.DataFrame(
+        {
+            "item_id": ["B", "A", "B", "A"],
+            "timestamp": pd.to_datetime(["2023-01-02", "2023-01-01", "2023-01-01", "2023-01-02"]).tz_localize("UTC"),
+            "target": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+
+    out = normalize_df(df)
+
+    assert out["item_id"].tolist() == ["B", "B", "A", "A"]
+    assert out["target"].tolist() == [3.0, 1.0, 2.0, 4.0]
+    assert str(out["timestamp"].dt.tz) == "UTC"
 
 
 def test_normalize_df_respects_explicit_order():
@@ -219,7 +281,9 @@ def test_validate_df_accepts_valid_inputs():
         get_forecast_start_times(df, "h"), series_ids=["A", "B"], n_points=[5, 5], covariates=["cov1"], freq="h"
     )
     # Should not raise.
-    validate_df(df, future_df, ["target"], ["cov1"], prediction_length=5, id_column="item_id", timestamp_column="timestamp")
+    validate_df(
+        df, future_df, ["target"], ["cov1"], prediction_length=5, id_column="item_id", timestamp_column="timestamp"
+    )
 
 
 def test_validate_df_raises_for_missing_required_columns():
@@ -239,7 +303,13 @@ def test_validate_df_raises_for_unknown_known_covariates_names():
     df = create_df(series_ids=["A", "B"], n_points=[10, 12], covariates=["cov1"], freq="h")
     with pytest.raises(ValueError, match="known_covariates_names contains columns not present"):
         validate_df(
-            df, None, ["target"], ["does_not_exist"], prediction_length=5, id_column="item_id", timestamp_column="timestamp"
+            df,
+            None,
+            ["target"],
+            ["does_not_exist"],
+            prediction_length=5,
+            id_column="item_id",
+            timestamp_column="timestamp",
         )
 
 

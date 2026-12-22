@@ -5,11 +5,6 @@
   prediction_length: 48
   num_rolls: 1
 # From Zero-shot
-- name: ETTh # Hourly
-  hf_repo: autogluon/chronos_datasets_extra
-  offset: -24
-  prediction_length: 24
-  num_rolls: 1
 - name: monash_covid_deaths # Daily
   hf_repo: autogluon/chronos_datasets
   offset: -30

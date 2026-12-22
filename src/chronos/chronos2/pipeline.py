@@ -25,7 +25,6 @@ import chronos.chronos2
 from chronos.base import BaseChronosPipeline, ForecastType
 from chronos.chronos2 import Chronos2Model
 from chronos.chronos2.dataset import Chronos2Dataset, DatasetMode, PreparedInput, TensorOrArray
-from chronos.chronos2.model import _TRANSFORMERS_V5
 from chronos.chronos2.preprocess import from_data_frame
 from chronos.df_utils import make_future_df, validate_and_normalize_df
 from chronos.utils import interpolate_quantiles, weighted_quantile
@@ -171,7 +170,8 @@ class Chronos2Pipeline(BaseChronosPipeline):
 
         Returns
         -------
-        A new `Chronos2Pipeline` with the fine-tuned model
+        Chronos2Pipeline
+            A new pipeline with the fine-tuned model
         """
 
         import torch.cuda
@@ -269,7 +269,7 @@ class Chronos2Pipeline(BaseChronosPipeline):
             per_device_eval_batch_size=batch_size,
             learning_rate=learning_rate,
             lr_scheduler_type="linear",
-            **({"warmup_steps": 0} if _TRANSFORMERS_V5 else {"warmup_ratio": 0.0}),
+            warmup_steps=0,
             optim="adamw_torch_fused",
             logging_strategy="steps",
             logging_steps=100,
@@ -559,8 +559,10 @@ class Chronos2Pipeline(BaseChronosPipeline):
 
         Returns
         -------
-        The model's predictions, a list of `torch.Tensor` where each element has shape (n_variates, n_quantiles, prediction_length) and the number of
-        elements are equal to the number of target time series (univariate or multivariate) in the `inputs`.
+        predictions : list[torch.Tensor]
+            The model's predictions, one tensor per target time series (univariate or multivariate) in `inputs`, of
+            shape (n_variates, n_quantiles, prediction_length). The quantiles are sorted along the quantile axis,
+            so they are non-decreasing in the quantile level.
 
         """
         model_prediction_length = self.model_prediction_length
@@ -667,19 +669,6 @@ class Chronos2Pipeline(BaseChronosPipeline):
         group_ids = group_ids.to(device=self.model.device)
         future_covariates = future_covariates.to(device=self.model.device, dtype=torch.float32)
 
-        # A series without any observed value in its context carries no information about its level or scale:
-        # the instance normalization falls back to loc=0 and scale=1, and the inverse arcsinh scaling turns the
-        # model's output into arbitrarily large quantiles. The predictions of such series are kept as NaN while
-        # unrolling long horizons, so that they stay masked in the context, and set to 0 (the normalization's
-        # fallback level) at the end.
-        no_observed_values = torch.isnan(context).all(dim=-1)
-        num_empty_targets = sum(int(no_observed_values[start:end].sum()) for (start, end) in target_idx_ranges)
-        if num_empty_targets > 0:
-            warnings.warn(
-                f"{num_empty_targets} target time series have no observed values in their context "
-                f"(the last {context.shape[-1]} time steps); their forecasts are set to 0."
-            )
-
         def get_num_output_patches(remaining_horizon: int):
             num_output_patches = math.ceil(remaining_horizon / self.model_output_patch_size)
             num_output_patches = min(num_output_patches, max_output_patches)
@@ -696,7 +685,6 @@ class Chronos2Pipeline(BaseChronosPipeline):
             future_covariates=future_covariates,
             num_output_patches=get_num_output_patches(remaining),
         )
-        prediction[no_observed_values] = torch.nan
         predictions.append(prediction)
         remaining -= prediction.shape[-1]
 
@@ -722,14 +710,15 @@ class Chronos2Pipeline(BaseChronosPipeline):
                 unrolled_sample_weights=unrolled_sample_weights,
                 num_output_patches=get_num_output_patches(remaining),
             )
-            prediction[no_observed_values] = torch.nan
             predictions.append(prediction)
             remaining -= prediction.shape[-1]
 
         batch_prediction = torch.cat(predictions, dim=-1)[..., :prediction_length].to(
             dtype=torch.float32, device="cpu"
         )
-        batch_prediction[no_observed_values.cpu()] = 0.0
+        # The quantile head can output crossing quantiles (e.g., a 0.2 quantile below the 0.1 quantile). Sort along
+        # the quantile axis once for the whole batch, which is much cheaper than sorting each task's tensor separately.
+        batch_prediction = batch_prediction.sort(dim=-2).values
 
         return [batch_prediction[start:end] for (start, end) in target_idx_ranges]
 
@@ -796,11 +785,11 @@ class Chronos2Pipeline(BaseChronosPipeline):
 
         Returns
         -------
-        quantiles
-            A list of torch tensors containing quantile forecasts. Each element of the list has shape (n_variates, prediction_length, len(quantile_levels))
+        quantiles : list[torch.Tensor]
+            Quantile forecasts. Each element of the list has shape (n_variates, prediction_length, len(quantile_levels))
             and the number of elements are equal to the number of target time series (univariate or multivariate) in the `inputs`.
-        mean
-            A list of torch tensors containing containing mean (point) forecasts. Each element of the list has shape (n_variates, prediction_length)
+        mean : list[torch.Tensor]
+            A list of torch tensors containing mean (point) forecasts. Each element of the list has shape (n_variates, prediction_length)
             and the number of elements are equal to the number of target time series (univariate or multivariate) in the `inputs`.
         """
         training_quantile_levels = self.quantiles
@@ -903,12 +892,14 @@ class Chronos2Pipeline(BaseChronosPipeline):
 
         Returns
         -------
-        The forecasts dataframe generated by the model with the following columns
-        - `id_column`: The time series ID
-        - `timestamp_column`: Future timestamps
-        - "target_name": The name of the target column
-        - "predictions": The point predictions generated by the model
-        - One column for predictions at each quantile level in `quantile_levels`
+        pd.DataFrame
+            The forecasts generated by the model, with the following columns:
+
+            - `id_column`: The time series ID
+            - `timestamp_column`: Future timestamps
+            - "target_name": The name of the target column
+            - "predictions": The point predictions generated by the model
+            - One column for predictions at each quantile level in `quantile_levels`
         """
         if prediction_length is None:
             prediction_length = self.model_prediction_length
@@ -1004,9 +995,9 @@ class Chronos2Pipeline(BaseChronosPipeline):
 
         Returns
         -------
-        predictions
+        predictions : list[datasets.DatasetDict]
             Predictions for each window, each stored as a DatasetDict
-        inference_time_s
+        inference_time_s : float
             Total time that it took to make predictions for all windows (in seconds)
         """
         try:
@@ -1103,10 +1094,10 @@ class Chronos2Pipeline(BaseChronosPipeline):
 
         Returns
         -------
-        embeddings
-            a list of `torch.Tensor` where each element has shape (n_variates, num_patches + 2, d_model) and the number of elements are equal to the number
+        embeddings : list[torch.Tensor]
+            A list where each element has shape (n_variates, num_patches + 2, d_model) and the number of elements are equal to the number
             of target time series (univariate or multivariate) in the `inputs`. The extra +2 is due to embeddings of the [REG] token and a masked output patch token.
-        loc_scale
+        loc_scale : list[tuple[torch.Tensor, torch.Tensor]]
             a list of tuples with the mean and standard deviation of each time series.
         """
         if context_length is None:

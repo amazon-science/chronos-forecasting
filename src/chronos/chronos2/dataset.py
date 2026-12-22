@@ -46,37 +46,6 @@ def left_pad_and_cat_2D(tensors: list[torch.Tensor]) -> torch.Tensor:
     return torch.cat(padded, dim=0)
 
 
-def validate_prepared_schema(prepared_input: Any) -> None:
-    """Validate that an input matches the PreparedInput schema."""
-    if not isinstance(prepared_input, Mapping):
-        raise TypeError(f"Expected input to be a dict-like, got {type(prepared_input).__name__}.")
-
-    required_keys = {"context", "future_covariates", "n_targets", "n_covariates", "n_future_covariates"}
-    missing = required_keys - set(prepared_input.keys())
-    if missing:
-        raise TypeError(f"Input is missing required keys: {missing}.")
-
-    context = prepared_input["context"]
-    if not isinstance(context, torch.Tensor) or context.ndim != 2:
-        raise TypeError(
-            f"Expected 'context' to be 2-d torch.Tensor, got {type(context).__name__} "
-            f"with shape {getattr(context, 'shape', 'N/A')}."
-        )
-
-    future_covariates = prepared_input["future_covariates"]
-    if not isinstance(future_covariates, torch.Tensor) or future_covariates.ndim != 2:
-        raise TypeError(
-            f"Expected 'future_covariates' to be 2-d torch.Tensor, got {type(future_covariates).__name__} "
-            f"with shape {getattr(future_covariates, 'shape', 'N/A')}."
-        )
-
-    if context.shape[0] != future_covariates.shape[0]:
-        raise ValueError(
-            f"Expected 'context' and 'future_covariates' to have the same first dimension, "
-            f"got {context.shape[0]} and {future_covariates.shape[0]}."
-        )
-
-
 class DatasetMode(str, Enum):
     TRAIN = "train"
     VALIDATION = "validation"
@@ -138,28 +107,13 @@ class Chronos2Dataset(IterableDataset):
         super().__init__()
         assert mode in {DatasetMode.TRAIN, DatasetMode.VALIDATION, DatasetMode.TEST}, f"Invalid mode: {mode}"
 
-        if len(inputs) == 0:
-            raise ValueError("`inputs` is empty. Please provide at least one time series.")
-
-        self.inputs: Sequence[PreparedInput]
-        inputs_are_lazy = False
-        if isinstance(inputs, (torch.Tensor, np.ndarray)):
-            self.inputs = preprocess.from_tensor(inputs, prediction_length=prediction_length)
-        elif isinstance(inputs[0], (torch.Tensor, np.ndarray)):
-            self.inputs = preprocess.from_list_of_tensors(
-                cast("list[TensorOrArray]", inputs), prediction_length=prediction_length
+        self.inputs = preprocess.prepare_inputs(inputs, prediction_length=prediction_length)
+        # A pre-processed sequence may be lazy (e.g. memory-mapped); only TRAIN filters it lazily.
+        inputs_are_lazy = mode == DatasetMode.TRAIN and not isinstance(self.inputs, list)
+        if inputs_are_lazy:
+            logger.info(
+                "Treating pre-processed inputs as a lazy source; filtering too-short series on the fly during training."
             )
-        elif "context" in inputs[0]:
-            validate_prepared_schema(inputs[0])
-            self.inputs = cast(Sequence[PreparedInput], inputs)
-            # A pre-processed sequence may be lazy (e.g. memory-mapped); only TRAIN filters it lazily.
-            inputs_are_lazy = mode == DatasetMode.TRAIN and not isinstance(self.inputs, list)
-            if inputs_are_lazy:
-                logger.info(
-                    "Treating pre-processed inputs as a lazy source; filtering too-short series on the fly during training."
-                )
-        else:
-            self.inputs = preprocess.from_list_of_dicts(cast(list[dict], inputs), prediction_length=prediction_length)
 
         self.min_length = min_past + prediction_length
         if mode != DatasetMode.TEST and not inputs_are_lazy:

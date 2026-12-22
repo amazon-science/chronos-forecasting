@@ -275,6 +275,8 @@ def test_when_input_is_valid_then_pipeline_can_predict_quantiles(
     for out_q, out_m, expected_shape in zip(quantiles, mean, expected_output_shapes):
         validate_tensor(out_q, expected_shape, dtype=torch.float32)
         validate_tensor(out_m, expected_shape[:-1], dtype=torch.float32)
+        # quantiles must not cross
+        assert (out_q[..., 1:] >= out_q[..., :-1]).all()
 
 
 @pytest.mark.parametrize(
@@ -374,7 +376,7 @@ def test_when_input_is_invalid_then_predict_raises_value_error(pipeline, inputs,
 @pytest.mark.parametrize("input_dtype", [torch.float32, torch.bfloat16, torch.int64])
 def test_pipeline_predict_can_handle_different_model_and_input_dtypes(dtype: torch.dtype, input_dtype: torch.dtype):
     pipeline = BaseChronosPipeline.from_pretrained(
-        Path(__file__).parent / "dummy-chronos2-model", device_map="cpu", torch_dtype=dtype
+        Path(__file__).parent / "dummy-chronos2-model", device_map="cpu", dtype=dtype
     )
     context = 10 * torch.rand(size=(4, 3, 16)) + 10
     context = context.to(dtype=input_dtype)
@@ -593,6 +595,22 @@ def test_predict_df_with_categorical_item_ids_matches_object_ids(pipeline, categ
     df["item_id"] = pd.Categorical(df["item_id"], categories=categories)
     result = pipeline.predict_df(df, prediction_length=3, freq=freq)
     pd.testing.assert_frame_equal(result.astype({"item_id": str}), expected.astype({"item_id": str}))
+
+
+@pytest.mark.parametrize("tz", ["UTC", "Europe/Berlin"])
+def test_predict_df_with_tz_aware_timestamps_matches_naive_timestamps(pipeline, tz):
+    df = create_df(series_ids=["B", "A"], n_points=[10, 15], covariates=["cov"], freq="h")
+    future_df = create_future_df(
+        get_forecast_start_times(df, freq="h"), series_ids=["A", "B"], n_points=[3, 3], covariates=["cov"], freq="h"
+    )
+    expected = pipeline.predict_df(df, future_df=future_df, prediction_length=3)
+
+    df["timestamp"] = df["timestamp"].dt.tz_localize(tz)
+    future_df["timestamp"] = future_df["timestamp"].dt.tz_localize(tz)
+    result = pipeline.predict_df(df, future_df=future_df, prediction_length=3)
+
+    expected["timestamp"] = expected["timestamp"].dt.tz_localize(tz)
+    pd.testing.assert_frame_equal(result, expected)
 
 
 @pytest.mark.parametrize("validate_inputs", [True, False])
@@ -1224,13 +1242,13 @@ def test_eager_and_sdpa_produce_identical_outputs(pipeline):
     # Reload pipeline with SDPA
     model_path = Path(__file__).parent / "dummy-chronos2-model"
     pipeline_sdpa = BaseChronosPipeline.from_pretrained(
-        model_path, device_map="cpu", attn_implementation="sdpa", torch_dtype=torch.float32
+        model_path, device_map="cpu", attn_implementation="sdpa", dtype=torch.float32
     )
 
     # Note: the original pipeline fixture uses default attn_implementation which should be sdpa
     # Force eager for comparison
     pipeline_eager = BaseChronosPipeline.from_pretrained(
-        model_path, device_map="cpu", attn_implementation="eager", torch_dtype=torch.float32
+        model_path, device_map="cpu", attn_implementation="eager", dtype=torch.float32
     )
 
     # Test 1: Simple univariate input
@@ -1286,9 +1304,7 @@ def test_pipeline_can_be_finetuned_with_preprocessed_hf_dataset(pipeline):
     hf_dataset = datasets.Dataset.from_list(prepared_tasks).with_format("torch")
 
     # Fine-tune with preprocessed inputs (auto-detected from the PreparedInput schema)
-    ft_pipeline = pipeline.fit(
-        hf_dataset, prediction_length=prediction_length, num_steps=5, min_past=1, batch_size=32
-    )
+    ft_pipeline = pipeline.fit(hf_dataset, prediction_length=prediction_length, num_steps=5, min_past=1, batch_size=32)
 
     # Verify fine-tuned model can predict
     ft_outputs = ft_pipeline.predict(raw_inputs, prediction_length=prediction_length)
@@ -1364,12 +1380,27 @@ def test_train_dataset_raises_when_all_lazy_inputs_too_short():
 def test_validation_dataset_filters_too_short_preprocessed_inputs():
     prediction_length, min_past = 8, 4
     inputs = [
-        {"context": torch.rand(1, 64), "future_covariates": torch.zeros(1, 0),
-         "n_targets": 1, "n_covariates": 0, "n_future_covariates": 0},
-        {"context": torch.rand(1, min_past + prediction_length - 1), "future_covariates": torch.zeros(1, 0),
-         "n_targets": 1, "n_covariates": 0, "n_future_covariates": 0},
-        {"context": torch.rand(1, 64), "future_covariates": torch.zeros(1, 0),
-         "n_targets": 1, "n_covariates": 0, "n_future_covariates": 0},
+        {
+            "context": torch.rand(1, 64),
+            "future_covariates": torch.zeros(1, 0),
+            "n_targets": 1,
+            "n_covariates": 0,
+            "n_future_covariates": 0,
+        },
+        {
+            "context": torch.rand(1, min_past + prediction_length - 1),
+            "future_covariates": torch.zeros(1, 0),
+            "n_targets": 1,
+            "n_covariates": 0,
+            "n_future_covariates": 0,
+        },
+        {
+            "context": torch.rand(1, 64),
+            "future_covariates": torch.zeros(1, 0),
+            "n_targets": 1,
+            "n_covariates": 0,
+            "n_future_covariates": 0,
+        },
     ]
 
     dataset = Chronos2Dataset(
