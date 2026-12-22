@@ -39,6 +39,7 @@ def interpolate_quantiles(
         same shape as `original_values`
     original_values : torch.Tensor
         The values corresponding to the original quantile levels, can have any number of leading dimensions
+        Float64 values retain their precision; lower-precision values are interpolated in float32.
 
     Returns
     -------
@@ -73,7 +74,7 @@ def interpolate_quantiles(
     device = original_values.device
     query_quantile_levels = query_quantile_levels.to(device)
     original_quantile_levels = original_quantile_levels.to(device)
-    original_values = original_values.to(torch.float32)
+    original_values = original_values.to(torch.float64 if orig_dtype == torch.float64 else torch.float32)
 
     orig_values_shape = original_values.shape
     num_original_quantiles = original_quantile_levels.shape[-1]
@@ -154,6 +155,7 @@ def weighted_quantile(
     samples : torch.Tensor
         The sample values used to construct the empirical CDF along the last axis. The last dim must
         match the length of `sample_weights`, can have any number of leading dimensions
+        Float64 samples retain their precision; lower-precision samples are interpolated in float32.
 
     Returns
     -------
@@ -183,7 +185,7 @@ def weighted_quantile(
     device = samples.device
     query_quantile_levels = query_quantile_levels.to(device)
     sample_weights = sample_weights.to(device)
-    samples = samples.to(torch.float32)
+    samples = samples.to(torch.float64 if orig_dtype == torch.float64 else torch.float32)
 
     orig_samples_shape = samples.shape
     num_samples = len(sample_weights)
