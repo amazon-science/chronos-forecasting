@@ -855,6 +855,8 @@ def test_when_input_is_valid_then_pipeline_can_be_finetuned(
         min_past=1,
         batch_size=32,
         finetune_mode=finetune_mode,
+        # LoRA starts as a no-op, so the default 1e-6 moves the outputs by less than allclose can see
+        learning_rate=1e-3,
     )
     # Get outputs from fine-tuned pipeline
     ft_outputs = ft_pipeline.predict(inputs, prediction_length=prediction_length)
