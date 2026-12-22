@@ -278,6 +278,11 @@ def test_when_input_is_valid_then_pipeline_can_predict_quantiles(
         assert (out_q[..., 1:] >= out_q[..., :-1]).all()
 
 
+def test_when_nan_context_fallback_is_invalid_then_predict_raises(pipeline):
+    with pytest.raises(ValueError, match="nan_context_fallback must be None or 'zero'"):
+        pipeline.predict([torch.rand(50)], prediction_length=10, nan_context_fallback="last")
+
+
 @pytest.mark.parametrize(
     "inputs, error_match_string",
     [
