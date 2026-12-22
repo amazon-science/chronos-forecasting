@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import json
-import warnings
 from copy import deepcopy
 from pathlib import Path
 
@@ -279,6 +278,16 @@ def test_when_input_is_valid_then_pipeline_can_predict_quantiles(
         assert (out_q[..., 1:] >= out_q[..., :-1]).all()
 
 
+EMPTY_CONTEXT_INPUTS = [
+    torch.full((50,), torch.nan),
+    torch.rand(50),
+    # multivariate series where only the first variate has no observed values
+    torch.cat([torch.full((1, 50), torch.nan), torch.rand(2, 50)]),
+    # series observed only before the context window
+    torch.cat([torch.rand(100), torch.full((40,), torch.nan)]),
+]
+
+
 @pytest.mark.parametrize(
     "prediction_length",
     [
@@ -289,34 +298,23 @@ def test_when_input_is_valid_then_pipeline_can_predict_quantiles(
     ],
 )
 def test_when_context_has_no_observed_values_then_forecast_is_zero(pipeline, prediction_length):
-    inputs = [
-        torch.full((50,), torch.nan),
-        torch.rand(50),
-        # multivariate series where only the first variate has no observed values
-        torch.cat([torch.full((1, 50), torch.nan), torch.rand(2, 50)]),
-        # series observed only before the context window
-        torch.cat([torch.rand(100), torch.full((40,), torch.nan)]),
-    ]
-
-    with pytest.warns(UserWarning, match="3 target time series have no observed values"):
-        predictions = pipeline.predict(inputs, prediction_length=prediction_length, context_length=40)
+    predictions = pipeline.predict(EMPTY_CONTEXT_INPUTS, prediction_length=prediction_length, context_length=40)
+    raw = pipeline.predict(
+        EMPTY_CONTEXT_INPUTS, prediction_length=prediction_length, context_length=40, nan_context_fallback=None
+    )
 
     assert (predictions[0] == 0).all()
-    assert torch.isfinite(predictions[1]).all() and (predictions[1] != 0).any()
     assert (predictions[2][0] == 0).all()
-    assert torch.isfinite(predictions[2][1:]).all() and (predictions[2][1:] != 0).any()
     assert (predictions[3] == 0).all()
+    # the raw forecast of an empty context is not 0, and the fallback leaves every other series as it is
+    assert not (raw[0] == 0).all()
+    assert torch.equal(predictions[1], raw[1])
+    assert torch.equal(predictions[2][1:], raw[2][1:])
 
 
-def test_when_all_contexts_have_observed_values_then_no_warning_is_raised(pipeline):
-    inputs = [torch.cat([torch.full((10,), torch.nan), torch.rand(40)]), torch.rand(3, 50)]
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        predictions = pipeline.predict(inputs, prediction_length=10)
-
-    assert not any("no observed values" in str(w.message) for w in caught)
-    assert all(torch.isfinite(pred).all() for pred in predictions)
+def test_when_nan_context_fallback_is_invalid_then_predict_raises(pipeline):
+    with pytest.raises(ValueError, match="nan_context_fallback must be None or 'zero'"):
+        pipeline.predict([torch.rand(50)], prediction_length=10, nan_context_fallback="last")
 
 
 @pytest.mark.parametrize(

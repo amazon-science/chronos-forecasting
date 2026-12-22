@@ -476,6 +476,7 @@ class Chronos2Pipeline(BaseChronosPipeline):
         context_length: int | None = None,
         cross_learning: bool = False,
         limit_prediction_length: bool = False,
+        nan_context_fallback: Literal["zero"] | None = "zero",
         **kwargs,
     ) -> list[torch.Tensor]:
         """
@@ -556,6 +557,9 @@ class Chronos2Pipeline(BaseChronosPipeline):
             - Cross-learning is most helpful when individual time series have limited historical context, as the model can leverage patterns from related series in the batch.
         limit_prediction_length
             If True, an error is raised when prediction_length is greater than model's default prediction length, by default False
+        nan_context_fallback
+            What to forecast for target series whose context is entirely missing: "zero" (default) forecasts 0, None returns
+            the model's raw output.
 
         Returns
         -------
@@ -597,6 +601,8 @@ class Chronos2Pipeline(BaseChronosPipeline):
                 f"Found: {unrolled_quantiles=}, model_quantiles={self.quantiles}"
             )
         unrolled_quantiles_tensor = torch.tensor(unrolled_quantiles)
+        if nan_context_fallback not in (None, "zero"):
+            raise ValueError(f"nan_context_fallback must be None or 'zero', found {nan_context_fallback!r}")
 
         if prediction_length > model_prediction_length:
             msg = (
@@ -650,6 +656,10 @@ class Chronos2Pipeline(BaseChronosPipeline):
                 max_output_patches=max_output_patches,
                 target_idx_ranges=batch_target_idx_ranges,
             )
+            if nan_context_fallback == "zero":
+                no_observed_values = ~torch.isfinite(batch_context).any(dim=-1)
+                for prediction, (start, end) in zip(batch_prediction, batch_target_idx_ranges):
+                    prediction[no_observed_values[start:end]] = 0.0
             all_predictions.extend(batch_prediction)
             after_batch_callback()
 
