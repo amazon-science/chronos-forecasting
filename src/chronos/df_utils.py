@@ -244,7 +244,9 @@ def validate_df(
         if extra_future:
             raise ValueError(f"future_df cannot contain columns not present in df. Extra columns: {extra_future}")
 
-        if not np.array_equal(np.sort(df[id_column].unique()), np.sort(future_df[id_column].unique())):
+        ids = pd.Index(df[id_column].unique())
+        future_ids = pd.Index(future_df[id_column].unique())
+        if len(ids) != len(future_ids) or not ids.isin(future_ids).all():
             raise ValueError("future_df must have the same time series IDs as df")
 
         future_sizes = np.array(get_series_lengths(future_df, id_column=id_column))

@@ -364,6 +364,38 @@ def test_validate_df_raises_when_future_df_has_incorrect_lengths():
 # Tests for validate_and_normalize_df (validate then normalize, the entry point for predict_df)
 
 
+def test_validate_and_normalize_df_handles_mixed_type_ids():
+    df = pd.DataFrame(
+        {
+            "item_id": [1, 1, "A", "A"],
+            "timestamp": pd.to_datetime(["2026-01-01", "2026-01-02"] * 2),
+            "target": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+    future_df = pd.DataFrame({"item_id": ["A", 1], "timestamp": pd.to_datetime(["2026-01-03"] * 2)})
+
+    normalized, future = validate_and_normalize_df(df, future_df, ["target"], prediction_length=1)
+
+    pd.testing.assert_frame_equal(normalized, df)
+    assert future["item_id"].tolist() == [1, "A"]
+    assert future["timestamp"].tolist() == future_df["timestamp"].tolist()
+
+
+@pytest.mark.parametrize("future_ids", [["A", 2], ["A"], ["A", 1, 2]])
+def test_validate_and_normalize_df_rejects_mismatched_mixed_type_ids(future_ids):
+    df = pd.DataFrame(
+        {
+            "item_id": [1, 1, "A", "A"],
+            "timestamp": pd.to_datetime(["2026-01-01", "2026-01-02"] * 2),
+            "target": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+    future_df = pd.DataFrame({"item_id": future_ids, "timestamp": pd.to_datetime(["2026-01-03"] * len(future_ids))})
+
+    with pytest.raises(ValueError, match="same time series IDs"):
+        validate_and_normalize_df(df, future_df, ["target"], prediction_length=1)
+
+
 def test_validate_and_normalize_df_returns_normalized_frames():
     df = create_df(series_ids=["B", "A"], n_points=[10, 15], covariates=["cov1"], freq="h")
     future_df = create_future_df(
