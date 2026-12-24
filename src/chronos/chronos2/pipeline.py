@@ -3,6 +3,7 @@
 
 # Authors: Abdul Fatir Ansari <ansarnd@amazon.com>
 
+import json
 import logging
 import math
 import time
@@ -18,12 +19,14 @@ from einops import rearrange, repeat
 from packaging import version
 from torch.utils.data import DataLoader
 from transformers import AutoConfig
+from transformers.utils import CONFIG_NAME, cached_file
 from transformers.utils.import_utils import is_peft_available
 from transformers.utils.peft_utils import find_adapter_config_file
 
 import chronos.chronos2
 from chronos.base import BaseChronosPipeline, ForecastType
 from chronos.chronos2 import Chronos2Model
+from chronos.chronos2.config import Chronos2ForecastingConfig
 from chronos.chronos2.dataset import Chronos2Dataset, DatasetMode, PreparedInput, TensorOrArray
 from chronos.chronos2.preprocess import from_data_frame
 from chronos.df_utils import make_future_df, validate_and_normalize_df
@@ -36,6 +39,10 @@ if TYPE_CHECKING:
     from transformers.trainer_callback import TrainerCallback
 
 logger = logging.getLogger(__name__)
+
+
+# arguments of `from_pretrained` that locate a file on the Hugging Face Hub
+_HUB_DOWNLOAD_KWARGS = ("cache_dir", "force_download", "proxies", "token", "revision", "local_files_only", "subfolder")
 
 
 class Chronos2Pipeline(BaseChronosPipeline):
@@ -1182,6 +1189,23 @@ class Chronos2Pipeline(BaseChronosPipeline):
 
             model = AutoPeftModel.from_pretrained(pretrained_model_name_or_path, *args, **kwargs)
             model = model.merge_and_unload()
+            # The adapter holds no model config, so the base model comes with its own chronos_config. Restore the
+            # fields that fine-tuning may have changed (e.g. max_output_patches) from the config saved with the adapter.
+            hub_kwargs = {k: kwargs[k] for k in _HUB_DOWNLOAD_KWARGS if k in kwargs}
+            config_file = cached_file(
+                pretrained_model_name_or_path,
+                CONFIG_NAME,
+                _raise_exceptions_for_missing_entries=False,
+                _raise_exceptions_for_connection_errors=False,
+                **hub_kwargs,
+            )
+            if config_file is not None:
+                with open(config_file) as fp:
+                    saved_chronos_config = json.load(fp).get("chronos_config", {})
+                for field in Chronos2ForecastingConfig.editable_fields():
+                    if field in saved_chronos_config:
+                        setattr(model.chronos_config, field, saved_chronos_config[field])
+                model.config.chronos_config = model.chronos_config.__dict__
             return cls(model=model)
 
         # Handle the case for the base model
@@ -1203,3 +1227,11 @@ class Chronos2Pipeline(BaseChronosPipeline):
         Save the underlying model to a local directory or to HuggingFace Hub.
         """
         self.model.save_pretrained(save_directory, *args, **kwargs)
+
+        if is_peft_available():
+            from peft import PeftModel
+
+            if isinstance(self.model, PeftModel):
+                # A LoRA checkpoint only stores the adapter. Save the model config next to it, so that the
+                # chronos_config updated by `fit` (context_length, max_output_patches) is restored on loading.
+                self.model.get_base_model().config.save_pretrained(save_directory)
