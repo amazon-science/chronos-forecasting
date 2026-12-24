@@ -14,7 +14,7 @@ authors = [
 description = "Chronos: Pretrained models for time series forecasting"
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
   "torch>=2.7,<3",
   "transformers>=5.0,<6",
@@ -32,14 +32,14 @@ classifiers = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chronos"]
 
 [tool.hatch.version]
-path = "src/chronos/__about__.py"
+source = "vcs"  # version comes from the latest vX.Y.Z git tag
 
 [project.optional-dependencies]
 text = ["boto3>=1.37.24,<2"]  # BedrockTranslator: Converse with cachePoint
@@ -47,6 +47,8 @@ extras = [
   "chronos-forecasting[text]",
   "peft>=0.18.1,<1",
   "fev>=0.8.0,<1",
+  # datasets<4.4 does not support Python 3.14; remove once we require fev>=0.11
+  "datasets>=4.4; python_version >= '3.14'",
   "pandas[pyarrow]>=2.2.2,<4",
 ]
 test = ["pytest~=8.0", "chronos-forecasting[extras]"]
@@ -73,6 +75,8 @@ ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 119
+include = ["*.py", "*.pyi"]
+lint.select = ["E4", "E7", "E9", "F"]
 lint.ignore = [
   "E501", # Line too long
   "E731", # Do not assign a `lambda` expression, use a `def`

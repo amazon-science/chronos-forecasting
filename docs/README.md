@@ -27,12 +27,13 @@ Outputs the static site to `site/`.
 
 ## Deploy manually
 
-`mike` commits the built site to the `gh-pages` branch. Check out the release tag first, then replace
-`X.Y.Z` with the released version (matching the `vX.Y.Z` tag); this also moves the `latest` alias:
+`mike` commits the built site to the `gh-pages` branch. Docs are versioned per minor release (`X.Y`,
+e.g. `3.0`), so a patch release overwrites its minor version's docs. Check out the release tag first;
+this also moves the `latest` alias:
 
 ```bash
 git checkout vX.Y.Z
-uv run -p 3.11 --no-project --with-requirements docs/requirements.txt mike deploy --push --update-aliases X.Y.Z latest
+uv run -p 3.11 --no-project --with-requirements docs/requirements.txt mike deploy --push --update-aliases X.Y latest
 ```
 
 On the first deploy, also make the site root redirect to `latest`:

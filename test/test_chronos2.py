@@ -855,6 +855,8 @@ def test_when_input_is_valid_then_pipeline_can_be_finetuned(
         min_past=1,
         batch_size=32,
         finetune_mode=finetune_mode,
+        # LoRA starts as a no-op, so the default 1e-6 moves the outputs by less than allclose can see
+        learning_rate=1e-3,
     )
     # Get outputs from fine-tuned pipeline
     ft_outputs = ft_pipeline.predict(inputs, prediction_length=prediction_length)
@@ -1263,9 +1265,7 @@ def test_pipeline_can_be_finetuned_with_preprocessed_hf_dataset(pipeline):
     hf_dataset = datasets.Dataset.from_list(prepared_tasks).with_format("torch")
 
     # Fine-tune with preprocessed inputs (auto-detected from the PreparedInput schema)
-    ft_pipeline = pipeline.fit(
-        hf_dataset, prediction_length=prediction_length, num_steps=5, min_past=1, batch_size=32
-    )
+    ft_pipeline = pipeline.fit(hf_dataset, prediction_length=prediction_length, num_steps=5, min_past=1, batch_size=32)
 
     # Verify fine-tuned model can predict
     ft_outputs = ft_pipeline.predict(raw_inputs, prediction_length=prediction_length)
@@ -1341,12 +1341,27 @@ def test_train_dataset_raises_when_all_lazy_inputs_too_short():
 def test_validation_dataset_filters_too_short_preprocessed_inputs():
     prediction_length, min_past = 8, 4
     inputs = [
-        {"context": torch.rand(1, 64), "future_covariates": torch.zeros(1, 0),
-         "n_targets": 1, "n_covariates": 0, "n_future_covariates": 0},
-        {"context": torch.rand(1, min_past + prediction_length - 1), "future_covariates": torch.zeros(1, 0),
-         "n_targets": 1, "n_covariates": 0, "n_future_covariates": 0},
-        {"context": torch.rand(1, 64), "future_covariates": torch.zeros(1, 0),
-         "n_targets": 1, "n_covariates": 0, "n_future_covariates": 0},
+        {
+            "context": torch.rand(1, 64),
+            "future_covariates": torch.zeros(1, 0),
+            "n_targets": 1,
+            "n_covariates": 0,
+            "n_future_covariates": 0,
+        },
+        {
+            "context": torch.rand(1, min_past + prediction_length - 1),
+            "future_covariates": torch.zeros(1, 0),
+            "n_targets": 1,
+            "n_covariates": 0,
+            "n_future_covariates": 0,
+        },
+        {
+            "context": torch.rand(1, 64),
+            "future_covariates": torch.zeros(1, 0),
+            "n_targets": 1,
+            "n_covariates": 0,
+            "n_future_covariates": 0,
+        },
     ]
 
     dataset = Chronos2Dataset(

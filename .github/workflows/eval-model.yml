@@ -27,13 +27,16 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv and Python 3.11
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: '3.11'
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
 
       - name: Install Dependencies
-        run: pip install ".[dev]" -f https://download.pytorch.org/whl/cpu/torch_stable.html
+        run: uv pip install ".[dev]" --torch-backend cpu
 
       - name: Run Eval Script for Chronos-2
         run: python scripts/evaluation/evaluate.py chronos-2 ci/evaluate/backtest_config.yaml $CHRONOS_2_RESULTS_CSV --model-id=amazon/chronos-2 --device=cpu --dtype=float32

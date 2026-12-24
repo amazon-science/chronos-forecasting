@@ -122,7 +122,9 @@ def test_from_list_of_dicts_orders_past_only_before_known_future():
     np.testing.assert_array_almost_equal(prepared["context"][-1].numpy(), np.arange(10, dtype=np.float32))
     np.testing.assert_array_almost_equal(prepared["context"][1].numpy(), np.arange(10, dtype=np.float32) + 100)
     # future_covariates last row contains the known-future values, earlier rows are NaN
-    np.testing.assert_array_almost_equal(prepared["future_covariates"][-1].numpy(), np.arange(5, dtype=np.float32) + 200)
+    np.testing.assert_array_almost_equal(
+        prepared["future_covariates"][-1].numpy(), np.arange(5, dtype=np.float32) + 200
+    )
     assert torch.isnan(prepared["future_covariates"][:-1]).all()
 
 
