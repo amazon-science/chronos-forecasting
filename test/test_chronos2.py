@@ -16,7 +16,7 @@ from chronos import BaseChronosPipeline, Chronos2Pipeline
 from chronos.chronos2.config import Chronos2CoreConfig
 from chronos.chronos2.dataset import MAX_REJECTED_SAMPLES, Chronos2Dataset, DatasetMode
 from chronos.chronos2.layers import MHA
-from chronos.chronos2.model import Chronos2Encoder
+from chronos.chronos2.model import Chronos2Encoder, Chronos2Model
 from chronos.chronos2.preprocess import from_data_frame
 from chronos.df_utils import make_future_df, normalize_df
 from test.util import create_df, create_future_df, get_forecast_start_times, validate_tensor, timeout_callback
@@ -993,6 +993,56 @@ def test_pipeline_can_be_finetuned_with_empty_future_covariates(
         assert torch.allclose(orig_out_before, orig_out_after)
         assert not torch.allclose(orig_out_before, finetuned_out)
         assert not torch.isnan(finetuned_out).any()
+
+
+@pytest.mark.parametrize("finetune_mode", ["full", "lora"])
+def test_when_finetuned_with_longer_context_length_then_model_reads_the_longer_context(
+    finetune_mode, monkeypatch, tmp_path
+):
+    model_config = Chronos2CoreConfig(
+        d_model=16,
+        d_kv=4,
+        d_ff=16,
+        num_layers=1,
+        num_heads=4,
+        chronos_config={
+            "context_length": 32,
+            "input_patch_size": 4,
+            "input_patch_stride": 4,
+            "output_patch_size": 4,
+            "quantiles": [0.1, 0.5, 0.9],
+            "max_output_patches": 2,
+            "use_reg_token": True,
+            "use_arcsinh": True,
+        },
+    )
+    small_pipeline = Chronos2Pipeline(Chronos2Model(model_config))
+
+    # record how many context steps the model reads in each training step
+    steps_read = []
+    prepare_patched_context = Chronos2Model._prepare_patched_context
+
+    def spy(self, context, context_mask=None):
+        patched_context, attention_mask, loc_scale = prepare_patched_context(self, context, context_mask)
+        if self.training:
+            steps_read.append(attention_mask.shape[-1] * self.chronos_config.input_patch_size)
+        return patched_context, attention_mask, loc_scale
+
+    monkeypatch.setattr(Chronos2Model, "_prepare_patched_context", spy)
+
+    ft_pipeline = small_pipeline.fit(
+        [torch.rand(300) for _ in range(8)],
+        prediction_length=4,
+        context_length=128,
+        min_past=128,
+        num_steps=2,
+        batch_size=8,
+        finetune_mode=finetune_mode,
+        output_dir=tmp_path,
+    )
+
+    assert steps_read and set(steps_read) == {128}
+    assert ft_pipeline.model_context_length == 128
 
 
 @pytest.mark.parametrize(
