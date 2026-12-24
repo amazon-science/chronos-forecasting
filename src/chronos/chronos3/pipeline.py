@@ -178,7 +178,7 @@ class Chronos3Pipeline(BaseChronosPipeline):
               Categorical covariates are supported as ``np.ndarray`` of strings. All dicts must share the same schema
               (``target`` shape and covariate names).
 
-            Missing values are allowed as NaN.
+            Missing values are allowed as NaN. Infinite values are treated as missing.
         prediction_length
             Number of steps to forecast. Defaults to ``model_prediction_length``; longer horizons are forecast
             autoregressively, which may reduce accuracy.
@@ -674,7 +674,7 @@ class Chronos3Pipeline(BaseChronosPipeline):
               Categorical covariates are supported as ``np.ndarray`` of strings. All dicts must share the same schema
               (``target`` shape and covariate names).
 
-            Missing values are allowed as NaN.
+            Missing values are allowed as NaN. Infinite values are treated as missing.
         prediction_length
             Number of steps to forecast. Defaults to ``model_prediction_length``; longer horizons are forecast
             autoregressively, which may reduce accuracy.
