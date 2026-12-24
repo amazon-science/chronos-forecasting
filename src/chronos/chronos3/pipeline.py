@@ -292,9 +292,6 @@ class Chronos3Pipeline(BaseChronosPipeline):
             context_length = self.model_context_length
 
         prepared = [_truncated(x, context_length) for x in prepare_inputs(inputs, prediction_length)]
-        if any(_has_infinite(x) for x in prepared):
-            warnings.warn("inputs contain infinite values; they are treated as missing (NaN)")
-            prepared = [_infinite_as_missing(x) for x in prepared]
         order = None
         if not cross_learning and text is None and sum(len(x["context"]) for x in prepared) > batch_size:
             # each input's forecast does not depend on its batch: batch by context length (less left padding)
@@ -1127,19 +1124,6 @@ def _is_daily_or_coarser(freq: str) -> bool:
 
 def _truncated(prepared: PreparedInput, context_length: int) -> PreparedInput:
     return {**prepared, "context": prepared["context"][:, -context_length:]}
-
-
-def _has_infinite(prepared: PreparedInput) -> bool:
-    return bool(prepared["context"].isinf().any() or prepared["future_covariates"].isinf().any())
-
-
-def _infinite_as_missing(prepared: PreparedInput) -> PreparedInput:
-    context, future_covariates = prepared["context"], prepared["future_covariates"]
-    return {
-        **prepared,
-        "context": context.masked_fill(context.isinf(), torch.nan),
-        "future_covariates": future_covariates.masked_fill(future_covariates.isinf(), torch.nan),
-    }
 
 
 def _prob_mass_per_quantile_level(quantile_levels: torch.Tensor) -> torch.Tensor:
