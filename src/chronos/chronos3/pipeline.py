@@ -784,7 +784,8 @@ class Chronos3Pipeline(BaseChronosPipeline):
         cross_learning
             If True (default), all series in a batch are forecast jointly and share information, so a forecast depends on
             the other series in its batch (and on ``batch_size``). If False, each series (with its covariates) is forecast
-            on its own: faster, but somewhat less accurate. Ignored for items with text.
+            on its own: faster, but somewhat less accurate. Ignored for items with text. Items that end at different
+            timestamps are never forecast jointly, so that no item reads the values of its peers after its own end.
         validate_inputs
             If True (default), check and normalize the DataFrames before forecasting. Setting it to False saves this
             overhead, but then ``df`` and ``future_df`` must be sorted by (id, timestamp), timestamps must be regular,
@@ -844,6 +845,7 @@ class Chronos3Pipeline(BaseChronosPipeline):
         if trend_differencing is None:
             trend_differencing = _is_daily_or_coarser(freq)
         item_texts = None
+        last = np.cumsum(get_series_lengths(df, id_column=id_column)) - 1  # df is sorted by (item, timestamp)
         if text is not None:
             tc = self.model.text_config
             if tc is None:
@@ -853,7 +855,6 @@ class Chronos3Pipeline(BaseChronosPipeline):
                     f"text is in text_version {text.text_version}, the model reads {tc.text_version}; "
                     "translate with Translator(text_version=...)"
                 )
-            last = np.cumsum(get_series_lengths(df, id_column=id_column)) - 1  # df is sorted by (item, timestamp)
             item_ids = df[id_column].iloc[last].to_numpy()
             text.check_window(
                 freq=freq,
@@ -893,19 +894,37 @@ class Chronos3Pipeline(BaseChronosPipeline):
                     "You can disable this check by setting `validate_inputs=False`"
                 )
 
-        quantiles, mean = self.predict_quantiles(
-            inputs=prepared,
-            prediction_length=prediction_length,
-            quantile_levels=quantile_levels,
-            batch_size=batch_size,
-            context_length=context_length,
-            aggregation=aggregation,
-            aggregation_indices=aggregation_indices,
-            cross_learning=cross_learning,
-            trend_differencing=trend_differencing,
-            text=item_texts,
-            **predict_kwargs,
-        )
+        groups = [np.arange(len(prepared))]
+        if cross_learning and text is None:
+            # an item must not read the values of its peers after its own last timestamp: the items are forecast
+            # jointly only with the items that end at the same timestamp
+            cutoffs, group_of_item = np.unique(df[timestamp_column].iloc[last].to_numpy(), return_inverse=True)
+            if len(cutoffs) > 1:
+                warnings.warn(
+                    f"The items end at {len(cutoffs)} different timestamps; with cross_learning, only items that end "
+                    "at the same timestamp are forecast jointly.",
+                    category=UserWarning,
+                    stacklevel=2,
+                )
+                groups = [np.flatnonzero(group_of_item == g) for g in range(len(cutoffs))]
+        quantiles: list[torch.Tensor] = [torch.empty(0)] * len(prepared)
+        mean: list[torch.Tensor] = [torch.empty(0)] * len(prepared)
+        for items in groups:
+            group_quantiles, group_mean = self.predict_quantiles(
+                inputs=[prepared[i] for i in items],
+                prediction_length=prediction_length,
+                quantile_levels=quantile_levels,
+                batch_size=batch_size,
+                context_length=context_length,
+                aggregation=aggregation,
+                aggregation_indices=aggregation_indices,
+                cross_learning=cross_learning,
+                trend_differencing=trend_differencing,
+                text=None if item_texts is None else [item_texts[i] for i in items],
+                **predict_kwargs,
+            )
+            for i, q, m in zip(items, group_quantiles, group_mean):
+                quantiles[i], mean[i] = q, m
         quantiles_np = torch.stack(quantiles).numpy()  # (n_items, n_variates, horizon, n_quantiles)
         mean_np = torch.stack(mean).numpy()  # (n_items, n_variates, horizon)
         if item_texts is not None:  # the bounds the text states
