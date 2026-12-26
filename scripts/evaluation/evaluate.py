@@ -12,10 +12,10 @@ from gluonts.dataset.split import split
 from gluonts.ev.metrics import MASE, MeanWeightedSumQuantileLoss
 from gluonts.itertools import batcher
 from gluonts.model.evaluation import evaluate_forecasts
-from gluonts.model.forecast import QuantileForecast, SampleForecast
+from gluonts.model.forecast import QuantileForecast
 from tqdm.auto import tqdm
 
-from chronos import BaseChronosPipeline, Chronos2Pipeline, ChronosBoltPipeline, ChronosPipeline, ForecastType
+from chronos import BaseChronosPipeline, Chronos2Pipeline, ChronosBoltPipeline, ChronosPipeline
 
 app = typer.Typer(pretty_exceptions_enable=False)
 
@@ -99,16 +99,15 @@ def generate_forecasts(
     for item, ts in zip(forecast_outputs, test_data_input):
         forecast_start_date = ts["start"] + len(ts["target"])
 
-        if pipeline.forecast_type == ForecastType.SAMPLES:
-            forecasts.append(SampleForecast(samples=item, start_date=forecast_start_date))
-        elif pipeline.forecast_type == ForecastType.QUANTILES:
-            forecasts.append(
-                QuantileForecast(
-                    forecast_arrays=item,
-                    forecast_keys=list(map(str, QUANTILES)),
-                    start_date=forecast_start_date,
-                )
+        # `predict_quantiles` returns quantiles for every pipeline type, including
+        # sample-based ones, so they must be wrapped as quantiles, not as samples.
+        forecasts.append(
+            QuantileForecast(
+                forecast_arrays=item,
+                forecast_keys=list(map(str, QUANTILES)),
+                start_date=forecast_start_date,
             )
+        )
 
     return forecasts
 
