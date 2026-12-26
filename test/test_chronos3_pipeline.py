@@ -170,6 +170,30 @@ def test_predict_df(pipeline):
     assert (pred["timestamp"].iloc[:5] == future_df["timestamp"].iloc[:5]).all()
 
 
+@pytest.mark.parametrize("staggered", [True, False])
+def test_predict_df_cross_learns_only_across_items_with_the_same_end(staggered):
+    torch.manual_seed(0)
+    pipeline = Chronos3Pipeline(Chronos3Model(_config()).eval())
+    a = pd.DataFrame(
+        {"item_id": "a", "timestamp": pd.date_range("2026-01-01", periods=20, freq="D"), "target": np.random.randn(20)}
+    )
+    b = pd.DataFrame(
+        {
+            "item_id": "b",
+            "timestamp": pd.date_range("2026-01-06" if staggered else "2026-01-01", periods=20, freq="D"),
+            "target": np.random.randn(20),
+        }
+    )
+    alone = pipeline.predict_df(a, prediction_length=4)
+    if staggered:
+        with pytest.warns(UserWarning, match="2 different timestamps"):
+            joint = pipeline.predict_df(pd.concat([a, b]), prediction_length=4)
+        pd.testing.assert_frame_equal(joint[joint["item_id"] == "a"], alone)
+    else:
+        joint = pipeline.predict_df(pd.concat([a, b]), prediction_length=4)
+        assert not np.allclose(joint[joint["item_id"] == "a"]["predictions"], alone["predictions"])
+
+
 @pytest.mark.parametrize("aggregation", ["sum", "max", "min"])
 def test_aggregation_is_the_model_aggregate(pipeline, aggregation):
     item = {
