@@ -233,6 +233,54 @@ def test_translate_df_rejects_text(text, match):
         )
 
 
+class _SpikeBedrock(_StubBedrock):
+    """Replies with a spike dated ``date``."""
+
+    def __init__(self, date: str):
+        super().__init__()
+        self.date = date
+
+    def converse(self, **request):
+        response = super().converse(**request)
+        dates = {"start_step": 0, "end_step": 0, "start_date": self.date, "end_date": self.date}
+        statement = {
+            "sentence": "A sharp upward spike occurs.",
+            "type": "spike",
+            "source": "text",
+            "confidence": "high",
+            "anchor": {"kind": "point", "episodes": [dates]},
+        }
+        reply = {"per_variate": [{"variate": "sales", "statements": [statement]}]}
+        response["output"]["message"]["content"][0]["toolUse"]["input"] = reply
+        return response
+
+
+@pytest.mark.parametrize(
+    "freq, prediction_length, date, step",
+    [
+        ("h", 4, "2026-01-20 03:00", 2),
+        ("h", 168, "2026-01-20 03:00", 2),  # a long window lists only the dates the text names
+        ("W-TUE", 4, "2026-02-12", 2),  # a date off the weekly grid
+    ],
+)
+def test_translate_df_with_timezone_aware_timestamps(freq, prediction_length, date, step):
+    results, prompts = {}, {}
+    for tz in [None, "Europe/Berlin"]:
+        ts = pd.date_range(end=pd.Timestamp(CUTOFF, tz=tz), periods=20, freq=freq)
+        df = pd.DataFrame({"item_id": "a", "timestamp": ts, "sales": np.arange(20.0)})
+        client = _SpikeBedrock(date)
+        translator = BedrockTranslator("us.anthropic.claude-opus-5-5", client=client)
+        results[tz] = translator.translate_df(
+            df, f"Sales spike on {date}.", prediction_length=prediction_length, target="sales", strict=True
+        )
+        prompts[tz] = client.requests[0]["messages"]
+    naive, aware = results[None].items["a"], results["Europe/Berlin"].items["a"]
+    assert [s.episodes for s in aware.statements] == [((step, step),)]
+    assert aware.statements == naive.statements
+    assert prompts["Europe/Berlin"] == prompts[None]  # the LLM reads wall-clock dates
+    assert aware.cutoff == ts[-1] and aware.cutoff.tz == ts.tz
+
+
 class _TruncatingBedrock(_StubBedrock):
     def converse(self, **request):
         if "Sales fall" in request["messages"][0]["content"][0]["text"]:

@@ -67,7 +67,8 @@ class _TranslationRequest:
 
     item_id: str
     text: dict[str, str]
-    timestamps: list[dt.datetime]
+    timestamps: list[dt.datetime]  # wall-clock and tz-naive, like the dates of the text and the reply
+    cutoff: pd.Timestamp  # the last context timestamp, as in the df
     prediction_length: int
     target: list[str]
     context: dict[str, np.ndarray]
@@ -152,7 +153,8 @@ def item_requests(
             _TranslationRequest(
                 item_id=str(item_id),
                 text=fields[str(item_id)],
-                timestamps=[t.to_pydatetime() for t in timestamps.append(forecast)],
+                timestamps=[t.to_pydatetime() for t in timestamps.append(forecast).tz_localize(None)],
+                cutoff=timestamps[-1],
                 prediction_length=prediction_length,
                 target=target,
                 context=context,
