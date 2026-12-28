@@ -266,9 +266,7 @@ class Translator(ABC):
             except TranslationError:
                 if attempt == self.max_attempts - 1:
                     raise
-        return ItemTranslation(
-            cutoff=pd.Timestamp(request.timestamps[request.context_length - 1]), statements=statements
-        )
+        return ItemTranslation(cutoff=request.cutoff, statements=statements)
 
     def _read_reply(self, reply: dict[str, Any], request: _prompt._TranslationRequest) -> tuple[Statement, ...]:
         try:
