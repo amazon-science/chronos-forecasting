@@ -198,11 +198,14 @@ def test_aggregation_is_the_model_aggregate(pipeline, aggregation):
     torch.testing.assert_close(prediction, expected)
 
 
-def test_aggregation_defaults_to_the_whole_horizon(pipeline):
+@pytest.mark.parametrize(
+    "indices", [range(5), np.arange(5, dtype=np.int16), np.arange(5, dtype=np.uint8), np.arange(5)[::-1]]
+)
+def test_aggregation_defaults_to_the_whole_horizon(pipeline, indices):
     inputs = [torch.randn(25)]
     torch.testing.assert_close(
         pipeline.predict(inputs, prediction_length=5, aggregation="sum")[0],
-        pipeline.predict(inputs, prediction_length=5, aggregation="sum", aggregation_indices=range(5))[0],
+        pipeline.predict(inputs, prediction_length=5, aggregation="sum", aggregation_indices=indices)[0],
     )
 
 

@@ -348,7 +348,8 @@ class Chronos3Pipeline(BaseChronosPipeline):
         if len(np.unique(steps)) != len(steps) or steps.min() < 0 or steps.max() >= prediction_length:
             raise ValueError(f"aggregation_indices must be unique steps in [0, {prediction_length})")
         mask = torch.zeros(prediction_length, dtype=torch.bool)
-        mask[torch.from_numpy(steps)] = True
+        # PyTorch treats uint8 as a mask and rejects narrow integer indices and negative strides.
+        mask[torch.from_numpy(steps.astype(np.int64))] = True
         return mask
 
     def _forecast(
