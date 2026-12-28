@@ -56,6 +56,28 @@ def get_series_lengths(df: pd.DataFrame, id_column: str = "item_id") -> list[int
     return np.bincount(codes).tolist()
 
 
+def resolve_cross_learning(cross_learning: bool | None, forecast_start_timestamps: np.ndarray) -> bool:
+    """
+    Resolve ``cross_learning=None`` to whether all items start their forecast at the same timestamp, and warn if
+    ``cross_learning=True`` while they do not.
+
+    With cross-learning, the forecast of an item reads the other items in its batch. If an item ends later than
+    another one, the latter's forecast sees observations from its own forecast horizon, i.e., future data.
+    """
+    if cross_learning is False:
+        return False
+    aligned = bool((forecast_start_timestamps == forecast_start_timestamps[0]).all())
+    if cross_learning is None:
+        return aligned
+    if not aligned:
+        warnings.warn(
+            "Items in df end at different timestamps, so cross_learning=True may leak future data between items.",
+            category=UserWarning,
+            stacklevel=3,
+        )
+    return True
+
+
 def infer_freq_from_df(
     df: pd.DataFrame,
     id_column: str = "item_id",
