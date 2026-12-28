@@ -340,6 +340,25 @@ def test_is_daily_or_coarser(freq, expected):
     assert _is_daily_or_coarser(freq) == expected
 
 
+@pytest.mark.parametrize("end_offset, cross_learning", [(0, True), (1, False)])
+def test_predict_df_uses_cross_learning_by_default_only_if_items_end_together(end_offset, cross_learning):
+    pipeline = Chronos3Pipeline(Chronos3Model(_config()).eval())
+    ends = [pd.Timestamp("2026-01-31"), pd.Timestamp("2026-01-31") + pd.Timedelta(days=end_offset)]
+    df = pd.concat(
+        [
+            pd.DataFrame(
+                {"item_id": item_id, "timestamp": pd.date_range(end=end, periods=24), "target": np.random.randn(24)}
+            )
+            for item_id, end in zip(["a", "b"], ends)
+        ],
+        ignore_index=True,
+    )
+    pd.testing.assert_frame_equal(
+        pipeline.predict_df(df, prediction_length=4),
+        pipeline.predict_df(df, prediction_length=4, cross_learning=cross_learning),
+    )
+
+
 @pytest.mark.parametrize("freq, differenced", [("D", True), ("h", False)])
 def test_predict_df_differences_daily_series_by_default(freq, differenced):
     pipeline = Chronos3Pipeline(Chronos3Model(_config()).eval())

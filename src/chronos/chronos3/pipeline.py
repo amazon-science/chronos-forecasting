@@ -18,7 +18,13 @@ from transformers import AutoConfig
 from chronos.base import BaseChronosPipeline, ForecastType
 from chronos.chronos2.dataset import Chronos2Dataset, DatasetMode, PreparedInput, TensorOrArray
 from chronos.chronos2.preprocess import from_data_frame, prepare_inputs
-from chronos.df_utils import get_series_lengths, infer_freq_from_df, make_future_df, validate_and_normalize_df
+from chronos.df_utils import (
+    get_series_lengths,
+    infer_freq_from_df,
+    make_future_df,
+    resolve_cross_learning,
+    validate_and_normalize_df,
+)
 from chronos.utils import interpolate_quantiles, weighted_quantile
 
 from . import trend
@@ -738,7 +744,7 @@ class Chronos3Pipeline(BaseChronosPipeline):
         context_length: int | None = None,
         aggregation: Literal["sum", "max", "min"] | None = None,
         aggregation_indices: Sequence[int] | None = None,
-        cross_learning: bool = True,
+        cross_learning: bool | None = None,
         validate_inputs: bool = True,
         freq: str | None = None,
         text: ForecastTexts | None = None,
@@ -783,9 +789,11 @@ class Chronos3Pipeline(BaseChronosPipeline):
         aggregation_indices
             0-based steps of the forecast horizon to aggregate over. Defaults to all steps. Requires ``aggregation``.
         cross_learning
-            If True (default), all series in a batch are forecast jointly and share information, so a forecast depends on
-            the other series in its batch (and on ``batch_size``). If False, each series (with its covariates) is forecast
-            on its own: faster, but somewhat less accurate. Ignored for items with text.
+            If True, all series in a batch are forecast jointly and share information, so a forecast depends on the other
+            series in its batch (and on ``batch_size``). If False, each series (with its covariates) is forecast on its
+            own: faster, but somewhat less accurate. Cross-learning leaks future data if the items do not all end at the
+            same timestamp, so True warns in that case. Defaults to None: True if all items end at the same timestamp,
+            False otherwise. Ignored for items with text.
         validate_inputs
             If True (default), check and normalize the DataFrames before forecasting. Setting it to False saves this
             overhead, but then ``df`` and ``future_df`` must be sorted by (id, timestamp), timestamps must be regular,
@@ -842,6 +850,9 @@ class Chronos3Pipeline(BaseChronosPipeline):
                 timestamp_column=timestamp_column,
             )
         freq = freq or infer_freq_from_df(df, id_column=id_column, timestamp_column=timestamp_column)
+        cross_learning = resolve_cross_learning(
+            cross_learning, df, id_column=id_column, timestamp_column=timestamp_column
+        )
         if trend_differencing is None:
             trend_differencing = _is_daily_or_coarser(freq)
         item_texts = None

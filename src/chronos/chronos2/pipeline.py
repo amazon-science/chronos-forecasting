@@ -26,7 +26,7 @@ from chronos.base import BaseChronosPipeline, ForecastType
 from chronos.chronos2 import Chronos2Model
 from chronos.chronos2.dataset import Chronos2Dataset, DatasetMode, PreparedInput, TensorOrArray
 from chronos.chronos2.preprocess import from_data_frame
-from chronos.df_utils import make_future_df, validate_and_normalize_df
+from chronos.df_utils import make_future_df, resolve_cross_learning, validate_and_normalize_df
 from chronos.utils import interpolate_quantiles, weighted_quantile
 
 if TYPE_CHECKING:
@@ -873,6 +873,7 @@ class Chronos2Pipeline(BaseChronosPipeline):
         cross_learning
             If True, cross-learning is enabled, i.e., all the tasks in `inputs` will be predicted jointly and the model will share information across all inputs, by default False
             The following must be noted when using cross-learning:
+            - Cross-learning leaks future data if the time series in `df` do not all end at the same timestamp, so a warning is raised in that case.
             - Cross-learning doesn't always improve forecast accuracy and must be tested for individual use cases.
             - Results become dependent on batch size. Very large batch sizes may not provide benefits as they deviate from the maximum group size used during pretraining.
             For optimal results, consider using a batch size around 100 (as used in the Chronos-2 technical report).
@@ -917,6 +918,10 @@ class Chronos2Pipeline(BaseChronosPipeline):
                 id_column=id_column,
                 timestamp_column=timestamp_column,
             )
+
+        cross_learning = resolve_cross_learning(
+            cross_learning, df, id_column=id_column, timestamp_column=timestamp_column
+        )
 
         # df/future_df are already validated and normalized above, so skip re-doing it inside from_data_frame.
         prepared = from_data_frame(
