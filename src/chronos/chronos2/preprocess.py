@@ -468,9 +468,10 @@ def _build_prepared_inputs(
     future_id_codes = np.repeat(np.arange(n_series), prediction_length)
 
     # past-only first, known-future last (Chronos2Dataset relies on this row order)
-    ordered_columns = [c for c in past_covariates if c not in known_future_columns]
-    ordered_columns += [c for c in past_covariates if c in known_future_columns]
-    n_future_covariates = len(known_future_columns)
+    past_only = [c for c in past_covariates if c not in known_future_columns]
+    known_future = [c for c in past_covariates if c in known_future_columns]
+    ordered_columns = past_only + known_future
+    n_future_covariates = len(known_future)
 
     encoded_past: list[np.ndarray] = []
     encoded_future: list[np.ndarray] = []

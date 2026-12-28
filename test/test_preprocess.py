@@ -128,7 +128,8 @@ def test_from_list_of_dicts_orders_past_only_before_known_future():
     assert torch.isnan(prepared["future_covariates"][:-1]).all()
 
 
-def test_from_list_of_dicts_with_known_covariates_names_nan_fills_future():
+@pytest.mark.parametrize("known_names", [["feat"], ["feat", "feat"]])
+def test_from_list_of_dicts_with_known_covariates_names_nan_fills_future(known_names):
     data = [
         {
             "target": np.random.randn(10).astype(np.float32),
@@ -140,7 +141,7 @@ def test_from_list_of_dicts_with_known_covariates_names_nan_fills_future():
         },
     ]
 
-    out = from_list_of_dicts(data, prediction_length=5, known_covariates_names=["feat"])
+    out = from_list_of_dicts(data, prediction_length=5, known_covariates_names=known_names)
 
     for prepared in out:
         assert prepared["n_future_covariates"] == 1
@@ -327,7 +328,8 @@ def test_from_data_frame_raises_for_non_numeric_target():
         from_data_frame(df=df, target_columns=["target"], prediction_length=5)
 
 
-def test_from_data_frame_with_categorical_covariate_target_encoding():
+@pytest.mark.parametrize("known_names", [["cat"], ["cat", "cat"]])
+def test_from_data_frame_with_categorical_covariate_target_encoding(known_names):
     """Target encoding with single target should produce finite, per-item-aware encodings."""
     rng = np.random.default_rng(0)
     df = pd.DataFrame(
@@ -339,7 +341,7 @@ def test_from_data_frame_with_categorical_covariate_target_encoding():
         }
     )
 
-    out = from_data_frame(df=df, target_columns=["target"], prediction_length=3, known_covariates_names=["cat"])
+    out = from_data_frame(df=df, target_columns=["target"], prediction_length=3, known_covariates_names=known_names)
 
     assert len(out) == 2
     for prepared in out:
