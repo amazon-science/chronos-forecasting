@@ -13,7 +13,6 @@ from chronos.df_utils import (
     infer_freq_from_df,
     make_future_df,
     normalize_df,
-    resolve_cross_learning,
     validate_and_normalize_df,
     validate_df,
 )
@@ -486,39 +485,3 @@ def test_convert_df_input_to_list_of_dicts_input_no_warning_when_validation_disa
     assert len(inputs) == 2
     assert list(original_order) == ["A", "B"]
     assert all(len(prediction_timestamps[sid]) == 5 for sid in ["A", "B"])
-
-
-# Tests for resolve_cross_learning
-
-
-def _df_with_end_timestamps(*ends):
-    return pd.concat(
-        [
-            pd.DataFrame(
-                {"item_id": f"item_{i}", "timestamp": pd.date_range(end=end, periods=5, freq="D"), "target": 0.0}
-            )
-            for i, end in enumerate(ends)
-        ],
-        ignore_index=True,
-    )
-
-
-@pytest.mark.parametrize(
-    "ends, cross_learning, expected",
-    [
-        (["2026-01-10", "2026-01-10"], None, True),
-        (["2026-01-10", "2026-01-12"], None, False),
-        (["2026-01-10", "2026-01-12"], False, False),
-        (["2026-01-10", "2026-01-10"], True, True),
-    ],
-)
-def test_resolve_cross_learning(ends, cross_learning, expected):
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        assert resolve_cross_learning(cross_learning, _df_with_end_timestamps(*ends)) is expected
-
-
-def test_resolve_cross_learning_warns_if_items_end_at_different_timestamps():
-    df = _df_with_end_timestamps("2026-01-10", "2026-01-10", "2026-01-12")
-    with pytest.warns(UserWarning, match="end at different timestamps"):
-        assert resolve_cross_learning(True, df) is True

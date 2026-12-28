@@ -340,23 +340,26 @@ def test_is_daily_or_coarser(freq, expected):
     assert _is_daily_or_coarser(freq) == expected
 
 
-@pytest.mark.parametrize("end_offset, cross_learning", [(0, True), (1, False)])
-def test_predict_df_uses_cross_learning_by_default_only_if_items_end_together(end_offset, cross_learning):
+@pytest.mark.parametrize(
+    "end_offset, cross_learning, expected", [(0, None, True), (1, None, False), (1, True, True), (0, False, False)]
+)
+def test_predict_df_resolves_cross_learning(end_offset, cross_learning, expected, monkeypatch):
     pipeline = Chronos3Pipeline(Chronos3Model(_config()).eval())
     ends = [pd.Timestamp("2026-01-31"), pd.Timestamp("2026-01-31") + pd.Timedelta(days=end_offset)]
     df = pd.concat(
         [
-            pd.DataFrame(
-                {"item_id": item_id, "timestamp": pd.date_range(end=end, periods=24), "target": np.random.randn(24)}
-            )
+            pd.DataFrame({"item_id": item_id, "timestamp": pd.date_range(end=end, periods=24), "target": 0.0})
             for item_id, end in zip(["a", "b"], ends)
         ],
         ignore_index=True,
     )
-    pd.testing.assert_frame_equal(
-        pipeline.predict_df(df, prediction_length=4),
-        pipeline.predict_df(df, prediction_length=4, cross_learning=cross_learning),
+    passed = []
+    predict_quantiles = pipeline.predict_quantiles
+    monkeypatch.setattr(
+        pipeline, "predict_quantiles", lambda **kw: passed.append(kw["cross_learning"]) or predict_quantiles(**kw)
     )
+    pipeline.predict_df(df, prediction_length=4, cross_learning=cross_learning)
+    assert passed == [expected]
 
 
 @pytest.mark.parametrize("freq, differenced", [("D", True), ("h", False)])
