@@ -16,7 +16,7 @@ from chronos import BaseChronosPipeline, Chronos2Pipeline
 from chronos.chronos2.config import Chronos2CoreConfig
 from chronos.chronos2.dataset import MAX_REJECTED_SAMPLES, Chronos2Dataset, DatasetMode
 from chronos.chronos2.layers import MHA
-from chronos.chronos2.model import Chronos2Encoder
+from chronos.chronos2.model import Chronos2Encoder, Chronos2Model
 from chronos.chronos2.preprocess import from_data_frame
 from chronos.df_utils import make_future_df, normalize_df
 from test.util import create_df, create_future_df, get_forecast_start_times, validate_tensor, timeout_callback
@@ -993,6 +993,53 @@ def test_pipeline_can_be_finetuned_with_empty_future_covariates(
         assert torch.allclose(orig_out_before, orig_out_after)
         assert not torch.allclose(orig_out_before, finetuned_out)
         assert not torch.isnan(finetuned_out).any()
+
+
+@pytest.mark.parametrize("finetune_mode", ["full", "lora"])
+def test_when_finetuned_checkpoint_is_reloaded_then_it_keeps_the_finetuned_chronos_config(finetune_mode, tmp_path):
+    model_config = Chronos2CoreConfig(
+        d_model=16,
+        d_kv=4,
+        d_ff=16,
+        num_layers=1,
+        num_heads=4,
+        chronos_config={
+            "context_length": 32,
+            "input_patch_size": 4,
+            "input_patch_stride": 4,
+            "output_patch_size": 4,
+            "quantiles": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+            "max_output_patches": 2,
+            "use_reg_token": True,
+            "use_arcsinh": True,
+        },
+        architectures=["Chronos2Model"],
+        chronos_pipeline_class="Chronos2Pipeline",
+    )
+    # a LoRA adapter is loaded on top of its base model, so the base model must be on disk
+    Chronos2Model(model_config).save_pretrained(tmp_path / "base")
+    base_pipeline = Chronos2Pipeline.from_pretrained(tmp_path / "base")
+
+    inputs = [torch.rand(100) for _ in range(4)]
+    # prediction_length=16 needs 4 output patches, more than the base model's max_output_patches=2
+    ft_pipeline = base_pipeline.fit(
+        inputs,
+        prediction_length=16,
+        context_length=64,
+        num_steps=2,
+        batch_size=4,
+        finetune_mode=finetune_mode,
+        output_dir=tmp_path / "ft",
+    )
+    assert (ft_pipeline.model_context_length, ft_pipeline.max_output_patches) == (64, 4)
+
+    for loader in (Chronos2Pipeline, BaseChronosPipeline):
+        reloaded = loader.from_pretrained(tmp_path / "ft" / "finetuned-ckpt")
+        assert (reloaded.model_context_length, reloaded.max_output_patches) == (64, 4)
+        for expected, actual in zip(
+            ft_pipeline.predict(inputs, prediction_length=16), reloaded.predict(inputs, prediction_length=16)
+        ):
+            assert torch.allclose(expected, actual, atol=1e-5)
 
 
 @pytest.mark.parametrize(
