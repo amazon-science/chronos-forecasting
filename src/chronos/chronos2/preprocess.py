@@ -722,15 +722,37 @@ def _target_encode(
 
     # extra slot for unseen categories — sums/counts stay 0, so lookup → item_mean
     n_slots = n_categories + 1
+    n_pairs = n_items * n_slots
     combined_codes = id_codes * n_slots + cat_codes
-    sums = np.bincount(combined_codes, weights=target_masked * mask, minlength=n_items * n_slots)
-    counts = np.bincount(combined_codes, weights=mask.astype(float), minlength=n_items * n_slots)
+    future_combined_codes = None
+    unique_pairs = None
 
-    lookup = (smooth * np.repeat(item_means, n_slots) + sums) / (smooth + counts)
+    n_past = len(cat_codes)
+    n_future = len(future_cat_codes) if future_cat_codes is not None else 0
+    # Factorizing bounds the lookup by the number of rows, but its hash table, codes and uniques need several
+    # row-sized arrays of working memory, so it only pays off when possible pairs far outnumber the rows.
+    if n_pairs > 4 * (n_past + n_future):
+        if future_id_codes is not None and future_cat_codes is not None:
+            # Future-only pairs get zero counts and fall back to the item mean
+            combined_codes = np.concatenate([combined_codes, future_id_codes * n_slots + future_cat_codes])
+        combined_codes, unique_pairs = pd.factorize(combined_codes)
+        combined_codes, future_combined_codes = combined_codes[:n_past], combined_codes[n_past:]
+        n_pairs = len(unique_pairs)
+
+    sums = np.bincount(combined_codes, weights=target_masked * mask, minlength=n_pairs)
+    counts = np.bincount(combined_codes, weights=mask.astype(float), minlength=n_pairs)
+
+    # lookup = (smooth * item_mean + sums) / (smooth + counts), computed in place to limit peak memory
+    prior = smooth * item_means
+    lookup = np.repeat(prior, n_slots) if unique_pairs is None else prior[unique_pairs // n_slots]
+    lookup += sums
+    lookup /= smooth + counts
     encoded_past = lookup[combined_codes].astype(np.float32)
 
     encoded_future = None
     if future_id_codes is not None and future_cat_codes is not None:
-        encoded_future = lookup[future_id_codes * n_slots + future_cat_codes].astype(np.float32)
+        if future_combined_codes is None:
+            future_combined_codes = future_id_codes * n_slots + future_cat_codes
+        encoded_future = lookup[future_combined_codes].astype(np.float32)
 
     return encoded_past, encoded_future
