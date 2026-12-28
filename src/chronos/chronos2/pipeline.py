@@ -197,10 +197,16 @@ class Chronos2Pipeline(BaseChronosPipeline):
                 "lora_config should not be specified when `finetune_mode='full'`. To enable LoRA, set `finetune_mode='lora'`."
             )
 
+        if context_length is None:
+            context_length = self.model_context_length
+
         # Create a copy of the model to avoid modifying the original
         config = deepcopy(self.model.config)
         model = Chronos2Model(config).to(self.model.device)  # type: ignore
         model.load_state_dict(self.model.state_dict())
+        # The model truncates its context to chronos_config.context_length, so a longer fine-tuning
+        # context_length has to be set before training; otherwise the extra history is cut off
+        model.chronos_config.context_length = max(model.chronos_config.context_length, context_length)
 
         if finetune_mode == "lora":
             if lora_config is None:
@@ -227,9 +233,6 @@ class Chronos2Pipeline(BaseChronosPipeline):
             logger.info(
                 f"Using LoRA. Number of trainable parameters: {n_trainable_params}, total parameters: {n_params}."
             )
-
-        if context_length is None:
-            context_length = self.model_context_length
 
         if min_past is None:
             min_past = prediction_length
@@ -354,8 +357,7 @@ class Chronos2Pipeline(BaseChronosPipeline):
         trainer.train()
         model.eval()
 
-        # update context_length and max_output_patches, if the model was fine-tuned with larger values
-        model.chronos_config.context_length = max(model.chronos_config.context_length, context_length)
+        # update max_output_patches, if the model was fine-tuned with a longer prediction_length
         model.chronos_config.max_output_patches = max(
             model.chronos_config.max_output_patches, math.ceil(prediction_length / self.model_output_patch_size)
         )
