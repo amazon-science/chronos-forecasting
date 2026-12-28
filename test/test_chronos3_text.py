@@ -15,6 +15,7 @@ from chronos.chronos3 import Chronos3Config, Chronos3Model
 from chronos.chronos3.text import BedrockTranslator, Chronos3TextInputs, ForecastTexts, ItemTranslation, Statement
 from chronos.chronos3.text._position_rows import position_row
 from chronos.chronos3.text.encoding import _build_item_text
+from chronos.df_utils import make_future_df
 
 CUTOFF = pd.Timestamp("2026-01-20")
 
@@ -247,6 +248,18 @@ def test_translate_df_warns_about_failed_items():
     with pytest.warns(UserWarning, match=r"1 of 2 items failed to translate.*'b': no complete tool call"):
         texts = translator.translate_df(df, text, prediction_length=4, target="sales")
     assert list(texts.items) == ["a"] and list(texts.failures) == ["b"]
+
+
+@pytest.mark.parametrize("data_freq, freq", [("W-MON", "W-MON"), ("W-MON", "W-SUN"), ("MS", "ME")])
+def test_translator_gets_the_dates_that_predict_df_forecasts(data_freq, freq):
+    client = _StubBedrock()
+    translator = BedrockTranslator("openai.gpt-oss-120b-1:0", client=client)
+    timestamps = pd.date_range("2026-01-01", periods=20, freq=data_freq)
+    df = pd.DataFrame({"item_id": "a", "timestamp": timestamps, "sales": np.arange(20.0)})
+    translator.translate_df(df, "Sales jump.", prediction_length=4, target="sales", freq=freq)
+    message = client.requests[0]["messages"][0]["content"][0]["text"]
+    for step, date in enumerate(make_future_df(df, prediction_length=4, freq=freq)["timestamp"]):
+        assert f"step {step} = {date:%Y-%m-%d}\n" in message
 
 
 def test_bedrock_translator_drops_a_rejected_cache_point():

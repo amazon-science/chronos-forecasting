@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from chronos.df_utils import infer_freq_from_df, validate_and_normalize_df
+from chronos.df_utils import infer_freq_from_df, make_future_df, validate_and_normalize_df
 
 MINUTE, HOUR, DAY, WEEK = 60.0, 3600.0, 86400.0, 7 * 86400.0
 GRID_SLACK = 0.1
@@ -147,7 +147,11 @@ def item_requests(
             except (TypeError, ValueError):
                 continue
         timestamps = pd.DatetimeIndex(group[timestamp_column])
-        forecast = pd.date_range(timestamps[-1], periods=prediction_length + 1, freq=freq)[1:]
+        # the timestamps predict_df forecasts, also when the last one is not on the grid of `freq`
+        window = make_future_df(
+            group, prediction_length, freq=freq, id_column=id_column, timestamp_column=timestamp_column
+        )
+        forecast = pd.DatetimeIndex(window[timestamp_column])
         requests.append(
             _TranslationRequest(
                 item_id=str(item_id),
