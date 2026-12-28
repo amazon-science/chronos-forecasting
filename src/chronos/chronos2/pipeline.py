@@ -919,10 +919,6 @@ class Chronos2Pipeline(BaseChronosPipeline):
                 timestamp_column=timestamp_column,
             )
 
-        cross_learning = resolve_cross_learning(
-            cross_learning, df, id_column=id_column, timestamp_column=timestamp_column
-        )
-
         # df/future_df are already validated and normalized above, so skip re-doing it inside from_data_frame.
         prepared = from_data_frame(
             df,
@@ -936,6 +932,9 @@ class Chronos2Pipeline(BaseChronosPipeline):
 
         future = make_future_df(
             df, prediction_length, freq=freq, id_column=id_column, timestamp_column=timestamp_column
+        )
+        cross_learning = resolve_cross_learning(
+            cross_learning, future[timestamp_column].to_numpy()[::prediction_length]
         )
         if validate_inputs and future_df is not None:
             if (pd.DatetimeIndex(future_df[timestamp_column]) != pd.DatetimeIndex(future[timestamp_column])).any():

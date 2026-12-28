@@ -850,9 +850,6 @@ class Chronos3Pipeline(BaseChronosPipeline):
                 timestamp_column=timestamp_column,
             )
         freq = freq or infer_freq_from_df(df, id_column=id_column, timestamp_column=timestamp_column)
-        cross_learning = resolve_cross_learning(
-            cross_learning, df, id_column=id_column, timestamp_column=timestamp_column
-        )
         if trend_differencing is None:
             trend_differencing = _is_daily_or_coarser(freq)
         item_texts = None
@@ -897,6 +894,9 @@ class Chronos3Pipeline(BaseChronosPipeline):
             prepared = [_append_known_covariates(p, t.position_rows) for p, t in zip(prepared, item_texts)]
         future = make_future_df(
             df, prediction_length, freq=freq, id_column=id_column, timestamp_column=timestamp_column
+        )
+        cross_learning = resolve_cross_learning(
+            cross_learning, future[timestamp_column].to_numpy()[::prediction_length]
         )
         if validate_inputs and future_df is not None:
             if (pd.DatetimeIndex(future_df[timestamp_column]) != pd.DatetimeIndex(future[timestamp_column])).any():
