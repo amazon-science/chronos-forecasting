@@ -74,6 +74,19 @@ def test_weighted_quantile_equal_weights():
     assert torch.allclose(output, torch.tensor([[2.0], [20.0]]))
 
 
+@pytest.mark.parametrize("values", [[100000000.0, 100000002.0], [1e40, 3e40]])
+@pytest.mark.parametrize("weighted", [False, True])
+def test_quantiles_preserve_float64_values(values, weighted):
+    samples = torch.tensor([values, values[::-1]], dtype=torch.float64)
+    if weighted:
+        output = weighted_quantile([0.0, 0.5, 1.0], [1.0, 1.0], samples)
+    else:
+        output = interpolate_quantiles([0.0, 0.5, 1.0], [[0.25, 0.75], [0.75, 0.25]], samples)
+    expected = torch.tensor([[values[0], (values[0] + values[1]) / 2, values[1]]] * 2, dtype=torch.float64)
+    assert output.dtype == torch.float64
+    torch.testing.assert_close(output, expected, rtol=1e-14, atol=0)
+
+
 def test_weighted_quantile_symmetric_samples():
     # quantiles of a symmetric distribution, weighted by the probability mass around each
     # level as in the long-horizon unrolling, should give a symmetric result with median 0
