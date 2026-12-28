@@ -791,9 +791,8 @@ class Chronos3Pipeline(BaseChronosPipeline):
         cross_learning
             If True, all series in a batch are forecast jointly and share information, so a forecast depends on the other
             series in its batch (and on ``batch_size``). If False, each series (with its covariates) is forecast on its
-            own: faster, but somewhat less accurate. Cross-learning leaks future data if the items do not all end at the
-            same timestamp, so True warns in that case. Defaults to None: True if all items end at the same timestamp,
-            False otherwise. Ignored for items with text.
+            own: faster, but somewhat less accurate. Defaults to None: True if all items end at the same timestamp, False
+            otherwise (cross-learning would leak future data between items). Ignored for items with text.
         validate_inputs
             If True (default), check and normalize the DataFrames before forecasting. Setting it to False saves this
             overhead, but then ``df`` and ``future_df`` must be sorted by (id, timestamp), timestamps must be regular,
