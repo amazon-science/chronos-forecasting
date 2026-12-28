@@ -470,6 +470,35 @@ def test_target_encode_item_with_all_nan_targets_does_not_crash():
     np.testing.assert_array_almost_equal(encoded_past[2:], [(1.0 * 1.5 + 1.0) / 2, (1.0 * 1.5 + 2.0) / 2], decimal=4)
 
 
+# Exercise both a shared vocabulary and a sparse set of item-category pairs.
+@pytest.mark.parametrize("n_categories", [3, 1024])
+@pytest.mark.parametrize("with_future", [True, False])
+def test_target_encode_does_not_depend_on_number_of_unobserved_pairs(n_categories, with_future):
+    last, unseen = n_categories - 1, n_categories
+    future = {
+        "future_id_codes": np.array([0, 0, 0, 1, 1, 1]),
+        "future_cat_codes": np.array([1, last, unseen, 0, 1, unseen]),  # item 0 has no past rows with `last`
+    }
+
+    encoded_past, encoded_future = _target_encode(
+        id_codes=np.array([0, 0, 0, 1, 1, 1]),
+        cat_codes=np.array([0, 0, 1, 1, last, 0]),
+        target=np.array([1.0, 2.0, 6.0, 4.0, np.nan, 8.0], dtype=np.float32),
+        n_items=2,
+        n_categories=n_categories,
+        **(future if with_future else {}),
+    )
+
+    # Pairs without valid targets fall back to the item means (3 and 6).
+    assert encoded_past.dtype == np.float32
+    np.testing.assert_allclose(encoded_past, [2.0, 2.0, 4.5, 5.0, 6.0, 7.0])
+    if with_future:
+        assert encoded_future.dtype == np.float32
+        np.testing.assert_allclose(encoded_future, [4.5, 3.0, 3.0, 7.0, 5.0, 6.0])
+    else:
+        assert encoded_future is None
+
+
 # Round-trip: equivalence with old preprocessing path on a small fixture
 
 
