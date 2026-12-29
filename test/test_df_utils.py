@@ -222,6 +222,13 @@ def test_normalize_df_coerces_string_timestamps_to_datetime():
     assert pd.api.types.is_datetime64_any_dtype(out["timestamp"])
 
 
+@pytest.mark.parametrize("timestamps", [["2023-01-01", None], [None, "2023-01-01"]])
+def test_normalize_df_rejects_missing_timestamps(timestamps):
+    df = pd.DataFrame({"item_id": ["A", "A"], "date": timestamps, "target": [1.0, 2.0]})
+    with pytest.raises(ValueError, match="Column 'date' contains missing timestamps"):
+        normalize_df(df, timestamp_column="date")
+
+
 def test_normalize_df_handles_tz_aware_timestamps():
     df = pd.DataFrame(
         {
