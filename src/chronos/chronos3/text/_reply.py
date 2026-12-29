@@ -227,7 +227,8 @@ def _value_hints(s: dict, frame: dict[str, float], clauses: "Clauses") -> list[f
     return hints
 
 
-BOUND_NUMBER = r"(-?\d[\d,]*(?:\.\d+)?(?:[eE][-+]?\d+)?)"
+# never a part of a number: "1,000 units" must not read as 1
+BOUND_NUMBER = r"(-?\d[\d,]*(?:\.\d+)?(?:[eE][-+]?\d+)?)(?![\d.,]*\d)"
 TEMPORARY = re.compile(r"\btemporary\b|\bstarting\b|\blifting\b|\brecurring\b")
 
 

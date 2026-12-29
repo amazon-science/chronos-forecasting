@@ -233,6 +233,43 @@ def test_translate_df_rejects_text(text, match):
         )
 
 
+class _CapBedrock(_StubBedrock):
+    """Replies with a bound that states its level as ``level``."""
+
+    def __init__(self, level: str):
+        super().__init__()
+        self.level = level
+
+    def converse(self, **request):
+        response = super().converse(**request)
+        statement = {
+            "sentence": f"The series is capped, at a level about {self.level}.",
+            "type": "censor",
+            "direction": "upper",
+            "source": "text",
+            "confidence": "high",
+            "anchor": {"kind": "none", "episodes": []},
+        }
+        reply = {"per_variate": [{"variate": "sales", "statements": [statement]}]}
+        response["output"]["message"]["content"][0]["toolUse"]["input"] = reply
+        return response
+
+
+@pytest.mark.parametrize(
+    "level, ceiling",
+    [("1000", 1000.0), ("1,000", 1000.0), ("12,500.5", 12500.5), ("1000 units", None), ("1,000 units", None)],
+)
+def test_translate_df_never_reads_a_part_of_a_bound_as_its_level(level, ceiling):
+    df = pd.DataFrame(
+        {"item_id": "a", "timestamp": pd.date_range(end=CUTOFF, periods=20), "sales": np.arange(900.0, 920.0)}
+    )
+    translator = BedrockTranslator("us.anthropic.claude-opus-5-5", client=_CapBedrock(level))
+    texts = translator.translate_df(
+        df, "Sales are capped at 1,000 units.", prediction_length=4, target="sales", strict=True
+    )
+    assert [s.ceiling for s in texts.items["a"].statements] == [ceiling]
+
+
 class _TruncatingBedrock(_StubBedrock):
     def converse(self, **request):
         if "Sales fall" in request["messages"][0]["content"][0]["text"]:
