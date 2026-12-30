@@ -33,6 +33,16 @@ def pipeline() -> Chronos2Pipeline:
     return BaseChronosPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu")
 
 
+@pytest.mark.parametrize("levels", [[0.5, 0.1, 0.9], [0.9, 0.5, 0.1]])
+def test_unrolled_quantiles_do_not_depend_on_input_order(pipeline, levels):
+    # The second patch depends on the probability mass assigned to each path.
+    inputs = [torch.arange(30, dtype=torch.float32)]
+    kwargs = dict(prediction_length=2 * pipeline.model_output_patch_size, max_output_patches=1)
+    expected = pipeline.predict(inputs, unrolled_quantiles=sorted(levels), **kwargs)
+    actual = pipeline.predict(inputs, unrolled_quantiles=levels, **kwargs)
+    torch.testing.assert_close(actual, expected)
+
+
 def test_chronos2_encoder_accepts_config_without_is_decoder():
     config = Chronos2CoreConfig(d_model=32, d_kv=8, d_ff=32, num_layers=2, num_heads=4)
 
