@@ -348,6 +348,21 @@ def test_pipeline_predict_can_handle_different_model_and_input_dtypes(dtype: tor
         validate_tensor(quantiles_item, (3, expected_num_quantiles, 7), dtype=torch.float32)
 
 
+@pytest.mark.parametrize("value", [np.inf, -np.inf])
+def test_infinite_values_are_treated_as_missing(pipeline, value):
+    context = torch.rand(2, 1, 20)
+    with_inf, with_nan = context.clone(), context.clone()
+    with_inf[0, 0, 5] = value
+    with_nan[0, 0, 5] = torch.nan
+
+    with pytest.warns(UserWarning, match="infinite values"):
+        predictions = pipeline.predict(with_inf, prediction_length=4)
+    expected = pipeline.predict(with_nan, prediction_length=4)
+    for prediction, reference in zip(predictions, expected):
+        assert torch.isfinite(prediction).all()
+        assert torch.equal(prediction, reference)
+
+
 @pytest.mark.parametrize(
     "inputs, expected_output_shapes",
     [

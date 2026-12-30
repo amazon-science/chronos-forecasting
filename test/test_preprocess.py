@@ -575,3 +575,34 @@ def test_from_list_of_dicts_ordinal_encoding_unseen_future_is_nan():
 
     assert np.isnan(future_cat_row[1])
     assert np.isfinite(future_cat_row[[0, 2, 3, 4]]).all()
+
+
+# Tests for infinite values
+
+
+@pytest.mark.parametrize("value", [np.inf, -np.inf])
+@pytest.mark.parametrize(
+    "convert",
+    [
+        lambda x: from_tensor(x.view(1, 1, -1), prediction_length=4),
+        lambda x: from_list_of_tensors([x], prediction_length=4),
+        lambda x: from_list_of_dicts([{"target": x.numpy()}], prediction_length=4),
+        lambda x: from_data_frame(
+            create_df(series_ids=["A"], n_points=[len(x)]).assign(target=x.numpy()),
+            target_columns=["target"],
+            prediction_length=4,
+        ),
+    ],
+    ids=["tensor", "list_of_tensors", "list_of_dicts", "data_frame"],
+)
+def test_infinite_values_are_treated_as_missing(convert, value):
+    series = torch.rand(10)
+    series[3] = value
+    expected = series.clone()
+    expected[3] = torch.nan
+
+    with pytest.warns(UserWarning, match="infinite values"):
+        out = convert(series)
+
+    torch.testing.assert_close(out[0]["context"], expected.view(1, -1), equal_nan=True)
+    assert series[3] == value

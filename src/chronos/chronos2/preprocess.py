@@ -5,6 +5,7 @@
 Preprocessing module for converting various input formats to list[PreparedInput] expected by Chronos2Dataset.
 """
 
+import warnings
 from typing import Any, Mapping, Sequence, TypedDict, cast
 
 import numpy as np
@@ -117,7 +118,7 @@ def from_tensor(
                 n_future_covariates=0,
             )
         )
-    return results
+    return _infinite_as_missing(results)
 
 
 def from_list_of_tensors(
@@ -160,7 +161,7 @@ def from_list_of_tensors(
                 n_future_covariates=0,
             )
         )
-    return results
+    return _infinite_as_missing(results)
 
 
 def from_data_frame(
@@ -525,7 +526,17 @@ def _build_prepared_inputs(
             )
         )
 
-    return results
+    return _infinite_as_missing(results)
+
+
+def _infinite_as_missing(prepared: list[PreparedInput]) -> list[PreparedInput]:
+    if not any(x["context"].isinf().any() or x["future_covariates"].isinf().any() for x in prepared):
+        return prepared
+    warnings.warn("inputs contain infinite values; they are treated as missing (NaN)")
+    for x in prepared:
+        x["context"] = x["context"].masked_fill(x["context"].isinf(), torch.nan)
+        x["future_covariates"] = x["future_covariates"].masked_fill(x["future_covariates"].isinf(), torch.nan)
+    return prepared
 
 
 def _validate_list_of_dicts(
