@@ -597,7 +597,8 @@ class Chronos2Pipeline(BaseChronosPipeline):
                 f"Unrolled quantiles must be a subset of the model's quantiles. "
                 f"Found: {unrolled_quantiles=}, model_quantiles={self.quantiles}"
             )
-        unrolled_quantiles_tensor = torch.tensor(unrolled_quantiles)
+        # Each path gets probability mass from its neighboring quantile levels.
+        unrolled_quantiles_tensor = torch.tensor(sorted(unrolled_quantiles))
 
         if prediction_length > model_prediction_length:
             msg = (

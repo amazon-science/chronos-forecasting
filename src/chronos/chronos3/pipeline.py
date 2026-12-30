@@ -310,7 +310,8 @@ class Chronos3Pipeline(BaseChronosPipeline):
             nan_context_fallback=nan_context_fallback,
             text=text,
             after_batch=after_batch_callback,
-            unrolled_quantiles=torch.tensor(unrolled_quantiles),
+            # Each path gets probability mass from its neighboring quantile levels.
+            unrolled_quantiles=torch.tensor(sorted(unrolled_quantiles)),
             prediction_length=prediction_length,
             max_output_patches=max_output_patches,
             aggregation=aggregation,
