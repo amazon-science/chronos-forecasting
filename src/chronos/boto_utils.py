@@ -10,6 +10,7 @@ import os
 import re
 import warnings
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 import requests  # type: ignore
@@ -45,11 +46,14 @@ def download_model_files_from_cloudfront(
             dest.parent.mkdir(parents=True, exist_ok=True)
 
         logger.debug(f"downloading from CloudFront: {url} -> {dest}")
-        response = requests.get(url, stream=True)
-        response.raise_for_status()
-        with open(dest, "wb") as f:
-            for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
-                f.write(chunk)
+        # A partially written cache file would be skipped by the S3 fallback and later loads.
+        with TemporaryDirectory(dir=dest.parent) as tmp_dir:
+            staged = Path(tmp_dir) / filename
+            with requests.get(url, stream=True) as response, staged.open("wb") as f:
+                response.raise_for_status()
+                for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
+                    f.write(chunk)
+            staged.replace(dest)
 
 
 def download_model_files_from_s3(
