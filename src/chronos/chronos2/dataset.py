@@ -10,7 +10,7 @@ from typing import Any, Iterator, Mapping, Sequence, TypeAlias, cast
 
 import numpy as np
 import torch
-from torch.utils.data import IterableDataset
+from torch.utils.data import IterableDataset, get_worker_info
 
 from chronos.chronos2 import preprocess
 from chronos.chronos2.preprocess import PreparedInput
@@ -255,6 +255,8 @@ class Chronos2Dataset(IterableDataset):
             yield self._build_batch(input_indices)
 
     def _generate_sequential_batches(self):
+        worker_info = get_worker_info()
+        batch_idx = 0
         input_idx = 0
         while input_idx < len(self.inputs):
             current_batch_size = 0
@@ -265,7 +267,10 @@ class Chronos2Dataset(IterableDataset):
                 current_batch_size += self.inputs[input_idx]["context"].shape[0]
                 input_idx += 1
 
-            yield self._build_batch(input_indices)
+            # Shard complete batches to preserve grouping when inputs have different numbers of variates.
+            if worker_info is None or batch_idx % worker_info.num_workers == worker_info.id:
+                yield self._build_batch(input_indices)
+            batch_idx += 1
 
     def __iter__(self) -> Iterator:
         """

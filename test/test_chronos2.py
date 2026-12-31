@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
+from torch.utils.data import DataLoader
 
 from chronos import BaseChronosPipeline, Chronos2Pipeline
 from chronos.chronos2.config import Chronos2CoreConfig
@@ -1378,3 +1379,22 @@ def test_validation_dataset_filters_too_short_preprocessed_inputs():
     assert len(batches) == 2
     for batch in batches:
         assert batch["future_target"].shape[-1] == prediction_length
+
+
+def test_validation_dataset_shards_sequential_batches_across_workers():
+    inputs = [torch.full((1 + i % 2, 12), float(i)) for i in range(7)]
+    dataset = Chronos2Dataset(
+        inputs=inputs,
+        context_length=8,
+        prediction_length=4,
+        batch_size=3,
+        output_patch_size=4,
+        mode=DatasetMode.VALIDATION,
+    )
+
+    single_worker_batches = [batch["context"][:, 0].tolist() for batch in DataLoader(dataset, batch_size=None)]
+    multiworker_batches = [
+        batch["context"][:, 0].tolist() for batch in DataLoader(dataset, batch_size=None, num_workers=2)
+    ]
+    assert single_worker_batches == [[0, 1, 1], [2, 3, 3], [4, 5, 5], [6]]
+    assert multiworker_batches == single_worker_batches
