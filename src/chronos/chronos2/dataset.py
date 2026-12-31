@@ -239,7 +239,8 @@ class Chronos2Dataset(IterableDataset):
             while current_batch_size < self.batch_size:
                 input_idx = np.random.randint(len(self.inputs))
                 # Reject too-short series lazily rather than pre-filtering the (possibly lazy) source.
-                if self.inputs[input_idx]["context"].shape[-1] < self.min_length:
+                context_shape = self.inputs[input_idx]["context"].shape
+                if context_shape[-1] < self.min_length:
                     n_rejected += 1
                     if n_rejected >= MAX_REJECTED_SAMPLES:
                         raise ValueError(
@@ -250,7 +251,7 @@ class Chronos2Dataset(IterableDataset):
                     continue
                 n_rejected = 0
                 input_indices.append(input_idx)
-                current_batch_size += self.inputs[input_idx]["context"].shape[0]
+                current_batch_size += context_shape[0]
 
             yield self._build_batch(input_indices)
 

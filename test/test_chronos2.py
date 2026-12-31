@@ -1310,11 +1310,14 @@ def test_train_dataset_does_not_materialize_lazy_inputs():
         mode=DatasetMode.TRAIN,
     )
 
+    initial_reads = src.access_count
+    assert initial_reads <= 5  # Allow a few reads for schema detection.
     it = iter(dataset)
     for _ in range(num_steps):
         next(it)
 
-    assert src.access_count <= 5 * num_steps * batch_size
+    # At most one read for selection and one for slicing per sample.
+    assert src.access_count - initial_reads <= 2 * num_steps * batch_size
 
 
 def test_train_dataset_raises_when_all_lazy_inputs_too_short():
