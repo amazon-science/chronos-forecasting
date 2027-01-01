@@ -446,15 +446,16 @@ class Chronos3Pipeline(BaseChronosPipeline):
                     )
                     average = (prediction[rows] + trend.cumulate(differenced, context[rows], median_index)) / 2
                     prediction[rows] = torch.where(trending[rows, None, None], average, prediction[rows])
+            has_observed = torch.isfinite(context).any(dim=-1)
             observed = context.nan_to_num(nan=0.0)
             if clip_nonnegative:
-                nonnegative = (observed >= 0).all(dim=-1)
+                nonnegative = has_observed & (observed >= 0).all(dim=-1)
                 prediction[nonnegative] = prediction[nonnegative].clamp(min=0)
             if snap_integers:
-                integer = (observed == observed.round()).all(dim=-1)
+                integer = has_observed & (observed == observed.round()).all(dim=-1)
                 prediction[integer] = prediction[integer].round()
             if nan_context_fallback == "zero":
-                prediction[~torch.isfinite(context).any(dim=-1)] = 0.0
+                prediction[~has_observed] = 0.0
             predictions.extend(prediction[start:end] for start, end in batch["target_idx_ranges"])
             after_batch()
         return predictions
