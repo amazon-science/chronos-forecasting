@@ -161,12 +161,18 @@ def _to_statements(
 ) -> list["translation.Statement"]:
     context = request.context[column]
     frame = context_frame(context)
-    bounds = _bounds([s for s in statements if s["type"] == "censor"], context, request.prediction_length)
-    out = []
+    resolved = []
     for s in statements:
-        episodes = _episodes(s, request, clauses)
-        if episodes is None:
-            continue
+        if (episodes := _episodes(s, request, clauses)) is not None:
+            resolved.append((s, episodes))
+    bounds = _bounds(
+        [(s, episodes) for s, episodes in resolved if s["type"] == "censor"],
+        context,
+        request.prediction_length,
+        clauses,
+    )
+    out = []
+    for s, episodes in resolved:
         anchor, bound = s["anchor"], bounds.get(id(s))
         try:
             statement = translation.Statement(
@@ -231,7 +237,12 @@ BOUND_NUMBER = r"(-?\d[\d,]*(?:\.\d+)?(?:[eE][-+]?\d+)?)"
 TEMPORARY = re.compile(r"\btemporary\b|\bstarting\b|\blifting\b|\brecurring\b")
 
 
-def _bounds(censors: list[dict], context: np.ndarray, prediction_length: int) -> dict[int, tuple[str, float]]:
+def _bounds(
+    censors: list[tuple[dict, tuple[tuple[int, int], ...]]],
+    context: np.ndarray,
+    prediction_length: int,
+    clauses: "Clauses",
+) -> dict[int, tuple[str, float]]:
     """
     The floor or ceiling of each bound statement (by id). One at the observed extreme counts only when it is
     temporary or one side of a floor and ceiling over the whole window: the truth often passes a "bounded by the
@@ -241,7 +252,7 @@ def _bounds(censors: list[dict], context: np.ndarray, prediction_length: int) ->
     if frame is None:
         return {}
     read = []
-    for s in censors:
+    for s, resolved_episodes in censors:
         if s.get("direction") in ("upper", "lower"):
             upper = s["direction"] == "upper"
         else:
@@ -249,10 +260,11 @@ def _bounds(censors: list[dict], context: np.ndarray, prediction_length: int) ->
         level = _bound_level(s["sentence"], upper, frame)
         if level is None or not np.isfinite(level[0]):
             continue
-        episodes = s["anchor"]["episodes"] if TEMPORARY.search(s["sentence"]) else []
+        is_temporary = bool(TEMPORARY.search(s["sentence"]) or clauses.temporary_bound.search(s["sentence"]))
+        episodes = resolved_episodes if is_temporary else ()
         held = np.zeros(prediction_length, dtype=bool) if episodes else np.ones(prediction_length, dtype=bool)
-        for e in episodes:
-            held[max(0, e["start_step"]) : max(0, e["end_step"] + 1)] = True
+        for start, end in episodes:
+            held[max(0, start) : max(0, end + 1)] = True
         read.append((s, upper, *level, not held.all()))
     two_sided = {upper for _, upper, _, _, temporary in read if not temporary} == {True, False}
     return {

@@ -13,6 +13,7 @@ from botocore.exceptions import ClientError
 from chronos import Chronos3Pipeline
 from chronos.chronos3 import Chronos3Config, Chronos3Model
 from chronos.chronos3.text import BedrockTranslator, Chronos3TextInputs, ForecastTexts, ItemTranslation, Statement
+from chronos.chronos3.text import _prompt, _reply
 from chronos.chronos3.text._position_rows import position_row
 from chronos.chronos3.text.encoding import _build_item_text
 
@@ -270,3 +271,100 @@ def test_bedrock_translator_raises_a_cache_error_without_a_cache_point():
     with pytest.raises(ClientError), pytest.warns(UserWarning, match="cache point"):
         translator.translate_df(df, {"a": "Sales jump tomorrow."}, prediction_length=4, target="sales")
     assert len(client.requests) == 2
+
+
+@pytest.mark.parametrize(
+    "sentence, anchor, expected_episodes",
+    [
+        (
+            "a ceiling caps the values, beginning 2 steps after the forecast start, "
+            "released 5 steps after the forecast start, at the observed maximum.",
+            {"kind": "span", "episodes": [{"start_step": 2, "end_step": 4, "start_date": None, "end_date": None}]},
+            ((2, 4),),
+        ),
+        (
+            "a ceiling caps the values, taking effect 2 steps into the horizon, "
+            "expiring 5 steps past the cutoff, at the observed maximum.",
+            {"kind": "span", "episodes": [{"start_step": 2, "end_step": 4, "start_date": None, "end_date": None}]},
+            ((2, 4),),
+        ),
+        (
+            "a recurring upper limit, for 2 steps every 5 steps, "
+            "the next from 4 steps into the forecast window, at the observed maximum.",
+            {
+                "kind": "periodic",
+                "period_steps": 5,
+                "episodes": [{"start_step": 0, "end_step": 15, "start_date": None, "end_date": None}],
+            },
+            ((4, 5), (9, 10), (14, 15)),
+        ),
+    ],
+)
+def test_read_reply_preserves_temporary_and_recurring_bounds_at_observed_extreme(sentence, anchor, expected_episodes):
+    timestamps = [t.to_pydatetime() for t in pd.date_range("2026-01-01", periods=16, freq="D")]
+    request = _prompt._TranslationRequest(
+        item_id="a",
+        text={"text": "cap"},
+        timestamps=timestamps,
+        prediction_length=16,
+        target=["sales"],
+        context={"sales": np.arange(10.0)},
+        future_covariates={},
+    )
+    reply = {
+        "per_variate": [
+            {
+                "variate": "sales",
+                "statements": [
+                    {
+                        "sentence": sentence,
+                        "type": "censor",
+                        "direction": "upper",
+                        "source": "text",
+                        "confidence": "high",
+                        "anchor": anchor,
+                    }
+                ],
+            }
+        ]
+    }
+    statements = _reply.read_reply(reply, request, _prompt.load_prompts(1))
+    assert len(statements) == 1
+    assert statements[0].ceiling == 9.0
+    assert statements[0].episodes == expected_episodes
+
+
+def test_read_reply_still_drops_non_temporary_observed_extreme_bound():
+    timestamps = [t.to_pydatetime() for t in pd.date_range("2026-01-01", periods=16, freq="D")]
+    request = _prompt._TranslationRequest(
+        item_id="a",
+        text={"text": "cap"},
+        timestamps=timestamps,
+        prediction_length=8,
+        target=["sales"],
+        context={"sales": np.arange(10.0)},
+        future_covariates={},
+    )
+    reply = {
+        "per_variate": [
+            {
+                "variate": "sales",
+                "statements": [
+                    {
+                        "sentence": "future values stay at or below the maximum observed in the context.",
+                        "type": "censor",
+                        "direction": "upper",
+                        "source": "text",
+                        "confidence": "high",
+                        "anchor": {
+                            "kind": "span",
+                            "episodes": [{"start_step": 0, "end_step": 7, "start_date": None, "end_date": None}],
+                        },
+                    }
+                ],
+            }
+        ]
+    }
+    statements = _reply.read_reply(reply, request, _prompt.load_prompts(1))
+    assert len(statements) == 1
+    assert statements[0].ceiling is None
