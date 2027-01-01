@@ -216,6 +216,17 @@ def test_normalize_df_groups_by_id_and_sorts_by_timestamp():
         assert series.is_monotonic_increasing
 
 
+def test_normalize_df_sorts_timestamps_more_than_int64_nanoseconds_apart():
+    # Both dates fit in datetime64[ns], but their difference does not.
+    timestamps = np.array(["2200-01-01", "1800-01-01"], dtype="datetime64[ns]")
+    df = pd.DataFrame({"item_id": ["A", "A"], "timestamp": timestamps, "target": [2, 1]})
+
+    normalized = normalize_df(df)
+
+    assert normalized["timestamp"].is_monotonic_increasing
+    assert normalized["target"].tolist() == [1, 2]
+
+
 def test_normalize_df_coerces_string_timestamps_to_datetime():
     df = pd.DataFrame({"item_id": ["A", "A"], "timestamp": ["2023-01-01", "2023-01-02"], "target": [1.0, 2.0]})
     out = normalize_df(df)
