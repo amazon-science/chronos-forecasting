@@ -25,6 +25,7 @@ from transformers.models.t5.modeling_t5 import (
 from transformers.utils import ModelOutput
 
 from .base import BaseChronosPipeline, ForecastType
+from .utils import interpolate_quantiles
 
 
 logger = logging.getLogger(__file__)
@@ -598,8 +599,7 @@ class ChronosBoltPipeline(BaseChronosPipeline):
             # no need to perform intra/extrapolation
             quantiles = predictions[..., [training_quantile_levels.index(q) for q in quantile_levels]]
         else:
-            # we rely on torch for interpolating quantiles if quantiles that
-            # Chronos Bolt was trained on were not provided
+            # interpolate quantiles if levels that Chronos-Bolt was trained on were not provided
             if min(quantile_levels) < min(training_quantile_levels) or max(quantile_levels) > max(
                 training_quantile_levels
             ):
@@ -610,21 +610,20 @@ class ChronosBoltPipeline(BaseChronosPipeline):
                     "was trained on. This may significantly affect the quality of the predictions."
                 )
 
-            # TODO: this is a hack that assumes the model's quantiles during training (training_quantile_levels)
-            # made up an equidistant grid along the quantile dimension. i.e., they were (0.1, 0.2, ..., 0.9).
-            # While this holds for official Chronos-Bolt models, this may not be true in the future, and this
-            # function may have to be revised.
-            augmented_predictions = torch.cat(
-                [predictions[..., [0]], predictions, predictions[..., [-1]]],
-                dim=-1,
+            quantiles = interpolate_quantiles(
+                query_quantile_levels=quantile_levels,
+                original_quantile_levels=training_quantile_levels,
+                original_values=predictions,
             )
-            quantiles = torch.quantile(
-                augmented_predictions,
-                q=torch.tensor(quantile_levels, dtype=augmented_predictions.dtype),
-                dim=-1,
-            ).permute(1, 2, 0)
         # NOTE: the median is returned as the mean here
-        mean = predictions[:, :, training_quantile_levels.index(0.5)]
+        if 0.5 in training_quantile_levels:
+            mean = predictions[:, :, training_quantile_levels.index(0.5)]
+        else:
+            mean = interpolate_quantiles(
+                query_quantile_levels=[0.5],
+                original_quantile_levels=training_quantile_levels,
+                original_values=predictions,
+            ).squeeze(-1)
         return quantiles, mean
 
     @classmethod

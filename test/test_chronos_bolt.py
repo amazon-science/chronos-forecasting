@@ -414,3 +414,39 @@ def test_pipeline_can_evaluate_on_dummy_fev_task(task_kwargs):
 
     eval_summary = task.evaluation_summary(predictions_per_window, model_name="chronos-bolt")
     assert isinstance(eval_summary["test_error"], float)
+
+
+def test_predict_quantiles_interpolates_non_equidistant_quantile_grids(monkeypatch):
+    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu")
+    # Configure a non-equidistant trained quantile grid [0.1, 0.25, 0.5, 0.75, 0.9]
+    non_equidistant_levels = [0.1, 0.25, 0.5, 0.75, 0.9]
+    pipeline.model.chronos_config.quantiles = non_equidistant_levels
+    pipeline.model.config.chronos_config["quantiles"] = non_equidistant_levels
+
+    # Linear quantile ramp q(level) = 10 * level -> [1.0, 2.5, 5.0, 7.5, 9.0]
+    fake_preds = torch.tensor([[[1.0, 1.0], [2.5, 2.5], [5.0, 5.0], [7.5, 7.5], [9.0, 9.0]]], dtype=torch.float32)
+    monkeypatch.setattr(pipeline, "predict", lambda *args, **kwargs: fake_preds)
+
+    query_levels = [0.05, 0.2, 0.3, 0.375, 0.5, 0.625, 0.7, 0.8, 0.95]
+    quantiles, mean = pipeline.predict_quantiles(torch.randn(1, 16), prediction_length=2, quantile_levels=query_levels)
+
+    expected = torch.tensor([[1.0, 2.0, 3.0, 3.75, 5.0, 6.25, 7.0, 8.0, 9.0]] * 2, dtype=torch.float32)
+    torch.testing.assert_close(quantiles[0], expected)
+    torch.testing.assert_close(mean, torch.full((1, 2), 5.0, dtype=torch.float32))
+
+
+def test_predict_quantiles_handles_median_absent_from_trained_quantiles(monkeypatch):
+    pipeline = ChronosBoltPipeline.from_pretrained(DUMMY_MODEL_PATH, device_map="cpu")
+    levels_without_median = [0.1, 0.25, 0.75, 0.9]
+    pipeline.model.chronos_config.quantiles = levels_without_median
+    pipeline.model.config.chronos_config["quantiles"] = levels_without_median
+
+    fake_preds = torch.tensor([[[1.0], [2.5], [7.5], [9.0]]], dtype=torch.float32)
+    monkeypatch.setattr(pipeline, "predict", lambda *args, **kwargs: fake_preds)
+
+    quantiles, mean = pipeline.predict_quantiles(
+        torch.randn(1, 16), prediction_length=1, quantile_levels=[0.1, 0.5, 0.9]
+    )
+
+    torch.testing.assert_close(quantiles[0, 0], torch.tensor([1.0, 5.0, 9.0], dtype=torch.float32))
+    torch.testing.assert_close(mean, torch.tensor([[5.0]], dtype=torch.float32))
