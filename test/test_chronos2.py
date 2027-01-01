@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 import torch
 
-from chronos import BaseChronosPipeline, Chronos2Pipeline
+from chronos import BaseChronosPipeline, Chronos2Model, Chronos2Pipeline
 from chronos.chronos2.config import Chronos2CoreConfig
 from chronos.chronos2.dataset import MAX_REJECTED_SAMPLES, Chronos2Dataset, DatasetMode
 from chronos.chronos2.layers import MHA
@@ -1378,3 +1378,33 @@ def test_validation_dataset_filters_too_short_preprocessed_inputs():
     assert len(batches) == 2
     for batch in batches:
         assert batch["future_target"].shape[-1] == prediction_length
+
+
+def test_chronos2_model_forward_works_without_reg_token():
+    config = Chronos2CoreConfig(
+        d_model=32,
+        d_kv=8,
+        d_ff=48,
+        num_layers=2,
+        num_heads=4,
+        chronos_config={
+            "context_length": 32,
+            "output_patch_size": 4,
+            "input_patch_size": 4,
+            "input_patch_stride": 4,
+            "quantiles": [0.1, 0.5, 0.9],
+            "use_reg_token": False,
+        },
+    )
+    model = Chronos2Model(config).eval()
+    context = torch.randn(2, 16)
+    future_target = torch.randn(2, 6)
+
+    with torch.no_grad():
+        output = model(context, num_output_patches=2, future_target=future_target, output_attentions=True)
+
+    assert output.quantile_preds is not None
+    assert output.quantile_preds.shape == (2, 3, 8)
+    assert output.loss is not None and torch.isfinite(output.loss)
+    assert output.enc_time_self_attn_weights is not None
+    assert output.enc_group_self_attn_weights is not None
