@@ -293,7 +293,7 @@ class Chronos2Pipeline(BaseChronosPipeline):
         )
 
         eval_dataset = None
-        callbacks = callbacks or []
+        callbacks = list(callbacks) if callbacks is not None else []
         if validation_inputs is not None:
             eval_dataset = Chronos2Dataset(
                 inputs=validation_inputs,
