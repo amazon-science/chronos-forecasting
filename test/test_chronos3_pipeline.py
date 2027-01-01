@@ -254,6 +254,33 @@ def test_postprocessing():
     assert (missing == 0).all()
 
 
+@pytest.mark.parametrize("aggregation", [None, "sum", "max", "min"])
+def test_all_nan_context_skips_clipping_and_integer_snapping_when_fallback_is_none(aggregation):
+    torch.manual_seed(0)
+    config = _config(use_aggregation_head=True)
+    pipeline = Chronos3Pipeline(Chronos3Model(config).eval())
+    all_nan = torch.full((16,), torch.nan)
+    raw = pipeline.predict([all_nan], prediction_length=4, aggregation=aggregation, **RAW)[0]
+    with_fallback_none = pipeline.predict(
+        [all_nan],
+        prediction_length=4,
+        aggregation=aggregation,
+        symmetric_averaging=False,
+        context_upsampling=False,
+        nan_context_fallback=None,
+    )[0]
+    torch.testing.assert_close(with_fallback_none, raw)
+    with_fallback_zero = pipeline.predict(
+        [all_nan],
+        prediction_length=4,
+        aggregation=aggregation,
+        symmetric_averaging=False,
+        context_upsampling=False,
+        nan_context_fallback="zero",
+    )[0]
+    assert (with_fallback_zero == 0).all()
+
+
 def test_symmetric_averaging_makes_the_forecast_antisymmetric():
     pipeline = Chronos3Pipeline(Chronos3Model(_config()).eval())
     series = torch.randn(20).cumsum(0) + 0.5
