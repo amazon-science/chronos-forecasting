@@ -12,12 +12,13 @@ import pandas as pd
 import pytest
 import torch
 
-from chronos import BaseChronosPipeline, Chronos2Pipeline
+from chronos import BaseChronosPipeline, Chronos2Model, Chronos2Pipeline
 from chronos.chronos2.config import Chronos2CoreConfig
 from chronos.chronos2.dataset import MAX_REJECTED_SAMPLES, Chronos2Dataset, DatasetMode
 from chronos.chronos2.layers import MHA
 from chronos.chronos2.model import Chronos2Encoder
 from chronos.chronos2.preprocess import from_data_frame
+from chronos.chronos2.trainer import Chronos2Trainer
 from chronos.df_utils import make_future_df, normalize_df
 from test.util import create_df, create_future_df, get_forecast_start_times, validate_tensor, timeout_callback
 
@@ -1378,3 +1379,63 @@ def test_validation_dataset_filters_too_short_preprocessed_inputs():
     assert len(batches) == 2
     for batch in batches:
         assert batch["future_target"].shape[-1] == prediction_length
+
+
+def test_chronos2_trainer_get_eval_dataloader_respects_eval_dataset_argument(tmp_path):
+    from transformers import TrainingArguments
+
+    model = Chronos2Model(Chronos2CoreConfig.from_pretrained(DUMMY_MODEL_PATH))
+    args = TrainingArguments(
+        output_dir=str(tmp_path),
+        per_device_eval_batch_size=2,
+        prediction_loss_only=True,
+        label_names=["future_target"],
+        use_cpu=True,
+        report_to="none",
+    )
+    default_eval = Chronos2Dataset(
+        torch.randn(2, 1, 32),
+        context_length=16,
+        prediction_length=4,
+        batch_size=2,
+        output_patch_size=16,
+        mode=DatasetMode.VALIDATION,
+    )
+    override_eval = Chronos2Dataset(
+        torch.randn(3, 1, 32),
+        context_length=16,
+        prediction_length=4,
+        batch_size=2,
+        output_patch_size=16,
+        mode=DatasetMode.VALIDATION,
+    )
+
+    # When trainer has no eval_dataset, passing eval_dataset directly should succeed
+    trainer_no_default = Chronos2Trainer(model=model, args=args, train_dataset=None, eval_dataset=None)
+    dl = trainer_no_default.get_eval_dataloader(override_eval)
+    assert dl.dataset is override_eval
+    assert len(list(dl)) == 2  # 3 series with batch_size=2 -> 2 batches
+
+    # When trainer has an eval_dataset, passing another dataset should override self.eval_dataset
+    trainer_with_default = Chronos2Trainer(model=model, args=args, train_dataset=None, eval_dataset=default_eval)
+    dl_default = trainer_with_default.get_eval_dataloader()
+    assert dl_default.dataset is default_eval
+    dl_override = trainer_with_default.get_eval_dataloader(override_eval)
+    assert dl_override.dataset is override_eval
+    assert len(list(dl_override)) == 2
+
+    # Named eval dataset lookup via dict eval_dataset (standard HF Trainer contract)
+    trainer_dict = Chronos2Trainer(
+        model=model, args=args, train_dataset=None, eval_dataset={"v1": default_eval, "v2": override_eval}
+    )
+    assert trainer_dict.get_eval_dataloader("v2").dataset is override_eval
+    with pytest.raises(ValueError, match="Unknown eval dataset key"):
+        trainer_dict.get_eval_dataloader("missing")
+
+    # trainer.evaluate(eval_dataset=...) should evaluate on the passed dataset
+    metrics = trainer_with_default.evaluate(eval_dataset=override_eval)
+    assert "eval_loss" in metrics
+
+    # Missing both argument and self.eval_dataset should still raise ValueError
+    with pytest.raises(ValueError, match="eval_dataset"):
+        trainer_no_default.get_eval_dataloader()

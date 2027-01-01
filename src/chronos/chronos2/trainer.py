@@ -75,14 +75,24 @@ class Chronos2Trainer(Trainer):
         return DataLoader(train_dataset, **dataloader_params)  # type: ignore
 
     def get_eval_dataloader(self, eval_dataset: str | Dataset | None = None) -> DataLoader:
-        if self.eval_dataset is None:
+        if eval_dataset is None and self.eval_dataset is None:
             raise ValueError("Trainer: evaluation requires an eval_dataset.")
 
-        eval_dataset = cast("Chronos2Dataset", self.eval_dataset)
+        if isinstance(eval_dataset, str):
+            if not isinstance(self.eval_dataset, dict) or eval_dataset not in self.eval_dataset:
+                raise ValueError(f"Unknown eval dataset key: {eval_dataset!r}.")
+            resolved_eval_dataset = self.eval_dataset[eval_dataset]
+        else:
+            resolved_eval_dataset = eval_dataset if eval_dataset is not None else self.eval_dataset
 
-        if self.args.eval_batch_size > eval_dataset.batch_size:
+        if resolved_eval_dataset is None:
+            raise ValueError("Trainer: evaluation requires an eval_dataset.")
+
+        eval_dataset_obj = cast("Chronos2Dataset", resolved_eval_dataset)
+
+        if self.args.eval_batch_size > eval_dataset_obj.batch_size:
             warnings.warn(
-                f"The batch_size of the eval_dataset ({eval_dataset.batch_size}) does not match the batch_size "
+                f"The batch_size of the eval_dataset ({eval_dataset_obj.batch_size}) does not match the batch_size "
                 f"in TrainingArguments ({self.args.eval_batch_size}). On machines with multiple GPUs, this may indicate "
                 f"that multiple GPUs are visible and transformers is using DataParallel for training by default. "
                 f"This may lead to unnecessary slowdown and unexpected behavior. We strongly recommend setting the CUDA_VISIBLE_DEVICES "
@@ -102,4 +112,4 @@ class Chronos2Trainer(Trainer):
             "prefetch_factor": self.args.dataloader_prefetch_factor,
         }
 
-        return DataLoader(eval_dataset, **dataloader_params)  # type: ignore
+        return DataLoader(eval_dataset_obj, **dataloader_params)  # type: ignore
