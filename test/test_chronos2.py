@@ -1378,3 +1378,35 @@ def test_validation_dataset_filters_too_short_preprocessed_inputs():
     assert len(batches) == 2
     for batch in batches:
         assert batch["future_target"].shape[-1] == prediction_length
+
+
+@pytest.mark.parametrize("as_tuple", [False, True])
+def test_fit_does_not_mutate_caller_callbacks_list(pipeline, tmp_path, as_tuple):
+    from transformers.trainer_callback import TrainerCallback
+
+    class _CountingCallback(TrainerCallback):
+        def __init__(self):
+            self.step_ends = 0
+
+        def on_step_end(self, args, state, control, **kwargs):
+            self.step_ends += 1
+
+    cb = _CountingCallback()
+    callbacks = (cb,) if as_tuple else [cb]
+    inputs = torch.randn(2, 1, 32)
+
+    pipeline.fit(
+        inputs=inputs,
+        prediction_length=4,
+        validation_inputs=inputs,
+        num_steps=1,
+        batch_size=2,
+        output_dir=tmp_path / ("tuple" if as_tuple else "list"),
+        callbacks=callbacks,
+        use_cpu=True,
+    )
+
+    assert cb.step_ends == 1
+    assert len(callbacks) == 1
+    if not as_tuple:
+        assert callbacks == [cb]
