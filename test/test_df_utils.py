@@ -87,6 +87,15 @@ def test_make_future_df_generates_correct_timestamps(freq):
         assert pd.tseries.frequencies.to_offset(pd.infer_freq(series_future)) == pd.tseries.frequencies.to_offset(freq)
 
 
+def test_make_future_df_preserves_timezone_outside_nanosecond_range():
+    dates = pd.date_range("2300-01-01", periods=4, freq="h", tz="UTC", unit="s")
+    df = pd.DataFrame({"item_id": ["A", "A"], "timestamp": dates[:2]})
+
+    future = make_future_df(df, prediction_length=2, freq="h")
+
+    assert list(future["timestamp"]) == list(dates[2:])
+
+
 def test_make_future_df_preserves_first_appearance_item_order():
     df = normalize_df(create_df(series_ids=["B", "A"], n_points=[5, 7], freq="h"))
     future = make_future_df(df, prediction_length=3, freq="h")
