@@ -207,6 +207,9 @@ class BaseChronosPipeline(metaclass=PipelineRegistry):
 
         series_lengths = get_series_lengths(df, id_column=id_column)
         target_values = df[target].to_numpy()
+        # Reversing a newest-first frame with iloc[::-1] can leave a stride PyTorch cannot read.
+        if target_values.strides[0] < 0:
+            target_values = target_values.copy()
         indptr = np.concatenate([[0], np.cumsum(series_lengths)]).astype("int64")
         context = [torch.tensor(target_values[indptr[i] : indptr[i + 1]]) for i in range(len(series_lengths))]
 
