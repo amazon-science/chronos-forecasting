@@ -219,6 +219,15 @@ def test_predict_df_with_categorical_item_ids_matches_object_ids(pipeline, categ
     pd.testing.assert_frame_equal(result.astype({"item_id": str}), expected.astype({"item_id": str}))
 
 
+def test_predict_df_with_reversed_view_matches_copy(pipeline):
+    newest_first = create_df(series_ids=["B", "A"], n_points=[5, 9]).iloc[::-1].copy()
+    history = newest_first.iloc[::-1]
+    expected = pipeline.predict_df(history.copy(), prediction_length=3)
+
+    result = pipeline.predict_df(history, prediction_length=3)
+    pd.testing.assert_frame_equal(result, expected)
+
+
 def test_predict_df_with_non_uniform_timestamps_raises_error(pipeline):
     df = create_df()
     # Make timestamps non-uniform for series A
