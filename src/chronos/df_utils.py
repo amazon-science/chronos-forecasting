@@ -124,7 +124,7 @@ def make_future_df(
     series_lengths = get_series_lengths(df, id_column=id_column)
     indptr = np.concatenate([[0], np.cumsum(series_lengths)]).astype("int64")
     last_idx = indptr[1:] - 1
-    last_ts = pd.DatetimeIndex(df[timestamp_column].to_numpy()[last_idx])  # (n_series,)
+    last_ts = pd.DatetimeIndex(df[timestamp_column].array.take(last_idx))  # (n_series,)
     item_ids = df[id_column].to_numpy()[indptr[:-1]]  # first-appearance order
 
     offset = pd.tseries.frequencies.to_offset(freq)
